@@ -42,7 +42,14 @@ psql -X -qAt -v ON_ERROR_STOP=1 -f cloudflare/d1/export-workspace.sql > "$PACE_P
 python3 cloudflare/d1/prepare-import.py "$PACE_PRIVATE_DIR/workspace.jsonl" "$PACE_PRIVATE_DIR/workspace-d1.sql"
 ```
 
-The converter checks the source columns and relationships against the staged schema and prints table counts. Use a new staging D1 database with the workspace migration applied for the initial import. Verify the destination counts and restore against another fresh database. The SQL file contains private application records.
+The converter checks the source columns and relationships against the staged schema and prints table counts. Use a new staging D1 database with the workspace migration applied for the initial import. Before enabling writes in staging, export its full schema and data and compare the result to the prepared import.
+
+```sh
+npx wrangler d1 export pace-staging --remote --output "$PACE_PRIVATE_DIR/workspace-d1-verified.sql"
+python3 cloudflare/d1/verify-import.py "$PACE_PRIVATE_DIR/workspace-d1.sql" "$PACE_PRIVATE_DIR/workspace-d1-verified.sql"
+```
+
+Use the configured staging database name in the export command. A match verifies the application records, including their IDs and ownership, against the prepared import. Verify sign-in, permissions, and the app's read/write paths separately. The SQL files contain private records, so keep them outside the repository.
 
 ## Chromebook storage
 
