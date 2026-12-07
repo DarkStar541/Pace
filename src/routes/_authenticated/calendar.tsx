@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/query-state";
 
 export const Route = createFileRoute("/_authenticated/calendar")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Calendar — Pace" },

@@ -10,6 +10,7 @@ import { dateKeyInTimeZone } from "@/lib/task-utils";
 import { createFocusTimerState, elapsedSeconds, pauseClock, remainingSeconds, resumeClock, type FocusTimerState, type FocusSessionKind } from "@/lib/focus-timer";
 
 export const Route = createFileRoute("/_authenticated/focus")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Focus — Pace" }, { name: "description", content: "A quiet place to work on one thing at a time." }] }),
   component: FocusPage,
 });

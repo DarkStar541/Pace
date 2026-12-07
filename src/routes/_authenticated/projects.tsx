@@ -20,6 +20,7 @@ import { dateKeyInTimeZone, dateTimeInTimeZoneToIso, parsePlanned } from "@/lib/
 import { QueryState } from "@/components/query-state";
 
 export const Route = createFileRoute("/_authenticated/projects")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Projects — Pace" }, { name: "description", content: "Break big work into milestones and tasks." }, { property: "og:title", content: "Projects — Pace" }, { property: "og:description", content: "Break big work into milestones and tasks." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ProjectsPage,
 });

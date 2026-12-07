@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Set a new password — Pace" }, { name: "description", content: "Choose a new Pace password." }, { property: "og:title", content: "Set a new password — Pace" }, { property: "og:description", content: "Choose a new Pace password." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  staticData: { sitemap: false },
+  head: () => ({ meta: [{ title: "Set a new password — Pace" }, { name: "description", content: "Choose a new Pace password." }, { property: "og:title", content: "Set a new password — Pace" }, { property: "og:description", content: "Choose a new Pace password." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: ResetPassword,
 });
 

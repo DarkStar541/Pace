@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Course — Pace" }, { name: "description", content: "Course details, assignments, exams and notes." }, { property: "og:title", content: "Course — Pace" }, { property: "og:description", content: "Course details, assignments, exams and notes." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: CoursePage,
 });

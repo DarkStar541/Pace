@@ -11,6 +11,7 @@ import { focusMinutesByDate } from "@/lib/insights";
 const InsightsCharts = lazy(() => import("@/components/insights-charts").then((module) => ({ default: module.InsightsCharts })));
 
 export const Route = createFileRoute("/_authenticated/insights")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Insights — Pace" }, { name: "description", content: "Understand your study patterns and focus habits." }] }),
   component: InsightsPage,
 });
