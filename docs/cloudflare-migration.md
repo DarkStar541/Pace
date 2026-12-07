@@ -81,3 +81,14 @@ The `pages.dev` alpha needs no domain purchase. Domain registration or renewal m
 
 - [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [R2 pricing](https://developers.cloudflare.com/r2/pricing/)
 - [Cloudflare Tunnel prerequisites](https://developers.cloudflare.com/tunnel/get-started/) · [ChromeOS Linux setup](https://support.google.com/chromebook/answer/9145439) · [Lovable export and external deployment](https://docs.lovable.dev/tips-tricks/external-deployment-hosting)
+
+## Private Cloudflare-native alpha
+
+For a private alpha with one owner, use Cloudflare Access with an email allow rule. Access can protect a `workers.dev` hostname without buying a domain. A one-time email PIN can replace the old password for this alpha. Preserve the existing Pace profile UUID so all imported tasks and other records remain linked to the same workspace. Leave the current deployment in service during this check.
+
+Use `cloudflare/native/worker.mjs` as the entry point of a separate Worker without a static assets binding. Protect that Worker with its own Cloudflare Access application and allow only the intended owner. Bind the imported staging database as `PACE_DB` and set `PACE_ACCESS_AUD` to the Access application audience. Set `PACE_OWNER_EMAIL` to the email in the Access allow rule and `PACE_OWNER_ID` to the existing profile UUID from the restored data. Configure these values in Cloudflare rather than in GitHub. After signing in through Access, open `/migration-check` on that Worker and compare the owner counts to the restored workspace. Verify that other accounts are denied. This endpoint is a migration check. The frontend still needs its D1 read and write paths before switching over.
+
+Cloudflare's static assets router does not forward `ctx.access` to the app Worker. Use the documented signed Access JWT verification path for the main app when connecting it to D1.
+
+- [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+- [Cloudflare Access JWT validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
