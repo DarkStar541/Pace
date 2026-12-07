@@ -75,7 +75,3 @@ jobs:
             assert.ok(config.compatibility_flags.includes("nodejs_compat"));
             assert.equal(config.assets.binding, "ASSETS");
           '
-          if grep -RqF 'c--57a11328-8242-4361-a981-c4572e881140-prod.lovable.cloud' .output; then
-            echo 'The hosting preview includes the live Lovable backend URL.' >&2
-            exit 1
-          fi

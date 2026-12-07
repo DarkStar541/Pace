@@ -4,7 +4,7 @@
 
 The existing `pace` Worker pulls `migration/cloudflare-staging` from GitHub. Its build command is `bun run build` and its deploy command is `npx wrangler deploy`. With Cloudflare's `WORKERS_CI=1` environment variable, Nitro generates the Wrangler config for the `pace` Worker and includes the existing frontend assets.
 
-This preview uses a `workers.dev` address. Its sign-in and password reset controls are disabled because it does not have an isolated backend yet. The preview bundle uses an invalid backend hostname so it cannot write to the live Lovable project. The public pages are available for hosting checks while the separate Pages setup and backend migration are pending.
+The Worker uses its `workers.dev` address and connects to the existing Lovable backend. Both hosts share the same accounts and planner records during the hosting migration. Add the exact Worker origin to the authentication provider's allowed redirect URLs while keeping the current Lovable URLs. Verify existing email and OAuth accounts, reset emails, application features and AI Quick Add before directing testers to the Worker. A successful Worker deploy does not move the backend or data to D1.
 
 ## Pages alpha hosting
 
