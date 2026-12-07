@@ -32,7 +32,18 @@ The current checked-in environment points to the live Lovable backend. A hosting
 5. Move AI Quick Add to the Worker after data access is available. Preserve proposal validation, review-before-save and server-side rate limiting. The current function uses Gemini with a server-only key. Confirm the existing model and quota before changing providers.
 6. Keep staging separate from live data. After regression testing, schedule a source write pause and perform a final export, import and comparison before moving traffic. Retain the previous build and backend. If new data has been written after cutover, reconcile it before reverting data sources. Only retire the previous deployment after a verified backup and restore.
 
-### Prepare the app-only D1 import
+### Convert a Lovable backup on the Chromebook
+
+With PostgreSQL server and client tools installed in Chromebook Linux, run the archive converter from the checkout:
+
+```sh
+mkdir -m 700 -p "$HOME/pace-private"
+PATH="/usr/lib/postgresql/17/bin:$PATH" bash cloudflare/d1/prepare-backup.sh   "$HOME/paces_261207.backup" "$HOME/pace-private/workspace-d1.sql"
+```
+
+Use the bin directory for your installed PostgreSQL major version. The converter restores the seven application tables into a temporary PostgreSQL instance listening only on a private local socket. It skips all authentication tables and password hashes. It validates the records and generates a private SQL import without contacting the live site.
+
+### Prepare the app-only D1 import from an existing PostgreSQL restore
 
 Run this after the private PostgreSQL restore. Use a protected directory outside the checkout. Set PostgreSQL connection settings through a private connection profile or password file. Keep the raw account export separate.
 
