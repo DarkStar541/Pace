@@ -50,3 +50,28 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Verify the D1 schema
+        run: python3 cloudflare/d1/verify-schema.py
+
+      - name: Verify the Cloudflare Pages build
+        env:
+          CF_PAGES: "1"
+        run: |
+          npm run build
+          test -f dist/_worker.js/index.js || test -f dist/_worker.js/index.mjs
+          test -f dist/_routes.json
+
+      - name: Verify the Cloudflare Workers staging build
+        env:
+          WORKERS_CI: "1"
+        run: |
+          npm run build
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const config = JSON.parse(readFileSync(".output/server/wrangler.json", "utf8"));
+            assert.equal(config.name, "pace");
+            assert.ok(config.compatibility_flags.includes("nodejs_compat"));
+            assert.equal(config.assets.binding, "ASSETS");
+          '

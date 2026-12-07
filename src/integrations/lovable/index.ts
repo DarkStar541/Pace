@@ -3,7 +3,11 @@
 import { createLovableAuth } from "@lovable.dev/cloud-auth-js";
 import type { OAuthProvider } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "../supabase/client";
-const lovableAuth = createLovableAuth();
+// The relative default is served by Lovable hosting. External deployments
+// use the published Pace project's broker and keep their own callback URL.
+const lovableAuth = createLovableAuth({
+  oauthBrokerUrl: import.meta.env.VITE_PACE_OAUTH_BROKER_URL,
+});
 
 type SignInOptions = {
   redirect_uri?: string;
