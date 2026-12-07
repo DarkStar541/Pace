@@ -24,6 +24,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const hostingPreview = import.meta.env.VITE_PACE_HOSTING_PREVIEW === "1";
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
@@ -54,6 +55,7 @@ function AuthPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (hostingPreview) return;
     setBusy(true);
     try {
       if (mode === "signin") {
@@ -76,6 +78,7 @@ function AuthPage() {
   }
 
   async function oauth(p: "google" | "lovable") {
+    if (hostingPreview) return;
     const r = await lovable.auth.signInWithOAuth(p, { redirect_uri: window.location.origin + "/auth" });
     if (r.error) toast.error(r.error.message ?? "Sign-in failed");
   }
@@ -92,23 +95,28 @@ function AuthPage() {
           <p className="mt-1 text-sm text-muted-foreground">{mode === "signup" ? "Create your own private study workspace." : "Your courses and deadlines, all in one place."}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
+          {hostingPreview && (
+            <p className="mb-4 text-sm text-muted-foreground">
+              Sign-in is unavailable on this hosting preview.
+            </p>
+          )}
           {sent ? (
             <div className="space-y-4 text-center text-sm"><p>{sent}</p><Button variant="outline" onClick={() => { setSent(null); setMode("signin"); }}>Back to sign in</Button></div>
           ) : (
             <>
               {mode !== "forgot" && (
                 <div className="space-y-2">
-                  <Button variant="outline" className="w-full" onClick={() => oauth("google")}>Continue with Google</Button>
-                  <button type="button" className="lovable-auth-button w-full" onClick={() => oauth("lovable")}>Continue with Lovable</button>
+                  <Button variant="outline" className="w-full" disabled={hostingPreview} onClick={() => oauth("google")}>Continue with Google</Button>
+                  <button type="button" className="lovable-auth-button w-full" disabled={hostingPreview} onClick={() => oauth("lovable")}>Continue with Lovable</button>
                   <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
                 </div>
               )}
               {mode === "signup" && <p className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">Your courses, tasks, projects and focus history belong to your account. Other Pace users cannot see your workspace.</p>}
               <form onSubmit={submit} className="space-y-3">
-                {mode === "signup" && <div className="space-y-1"><Label htmlFor="name">Name</Label><Input id="name" value={name} onChange={(e) => setName(e.target.value)} /></div>}
-                <div className="space-y-1"><Label htmlFor="email">Email</Label><Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-                {mode !== "forgot" && <div className="space-y-1"><Label htmlFor="pw">Password</Label><Input id="pw" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></div>}
-                <Button type="submit" className="w-full" disabled={busy}>{mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}</Button>
+                {mode === "signup" && <div className="space-y-1"><Label htmlFor="name">Name</Label><Input disabled={hostingPreview} id="name" value={name} onChange={(e) => setName(e.target.value)} /></div>}
+                <div className="space-y-1"><Label htmlFor="email">Email</Label><Input disabled={hostingPreview} id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                {mode !== "forgot" && <div className="space-y-1"><Label htmlFor="pw">Password</Label><Input disabled={hostingPreview} id="pw" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></div>}
+                <Button type="submit" className="w-full" disabled={busy || hostingPreview}>{mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}</Button>
               </form>
               <div className="mt-4 flex justify-between text-sm">
                 {mode === "signin" ? (

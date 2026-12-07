@@ -1,6 +1,12 @@
 # Pace migration to Cloudflare
 
-## Alpha hosting
+## Workers hosting preview
+
+The existing `pace` Worker pulls `migration/cloudflare-staging` from GitHub. Its build command is `bun run build` and its deploy command is `npx wrangler deploy`. With Cloudflare's `WORKERS_CI=1` environment variable, Nitro generates the Wrangler config for the `pace` Worker and includes the existing frontend assets.
+
+This preview uses a `workers.dev` address. Its sign-in and password reset controls are disabled because it does not have an isolated backend yet. The preview bundle uses an invalid backend hostname so it cannot write to the live Lovable project. The public pages are available for hosting checks while the separate Pages setup and backend migration are pending.
+
+## Pages alpha hosting
 
 Deploy the existing TanStack Start application using Cloudflare Pages Git integration. Use a separate Pages project with `migration/cloudflare-staging` as its production branch for this proof of deployment. That branch serves the alpha project’s free `pages.dev` address. Limit branch builds to the intended branch, and keep the existing Lovable site serving current users.
 

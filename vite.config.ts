@@ -6,7 +6,24 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+const workersBuild = process.env.WORKERS_CI === "1";
+
+if (workersBuild) {
+  // Until the alpha has an isolated auth backend, exclude the live Lovable
+  // configuration from the hosted bundle even when Bun reads the checked-in .env.
+  process.env.VITE_PACE_HOSTING_PREVIEW = "1";
+  process.env.VITE_SUPABASE_URL = "https://pace-alpha.invalid";
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "pace-hosting-preview";
+  process.env.VITE_SUPABASE_PROJECT_ID = "";
+}
+
 export default defineConfig({
+  ...(workersBuild && {
+    nitro: {
+      preset: "cloudflare-module",
+      cloudflare: { wrangler: { name: "pace" } },
+    },
+  }),
   tanstackStart: {
     // Load route components only when their route is visited instead of bundling
     // every page into the initial application payload.

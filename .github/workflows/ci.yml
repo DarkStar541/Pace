@@ -61,3 +61,21 @@ jobs:
           npm run build
           test -f dist/_worker.js/index.js || test -f dist/_worker.js/index.mjs
           test -f dist/_routes.json
+
+      - name: Verify the Cloudflare Workers staging build
+        env:
+          WORKERS_CI: "1"
+        run: |
+          npm run build
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const config = JSON.parse(readFileSync(".output/server/wrangler.json", "utf8"));
+            assert.equal(config.name, "pace");
+            assert.ok(config.compatibility_flags.includes("nodejs_compat"));
+            assert.equal(config.assets.binding, "ASSETS");
+          '
+          if grep -RqF 'c--57a11328-8242-4361-a981-c4572e881140-prod.lovable.cloud' .output; then
+            echo 'The hosting preview includes the live Lovable backend URL.' >&2
+            exit 1
+          fi
