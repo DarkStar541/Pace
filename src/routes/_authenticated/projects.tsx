@@ -113,7 +113,7 @@ function ProjectsPage() {
   );
 }
 
-function ProjectDetail({ project, tasks, courses, timeZone }: { project: Project; tasks: Task[]; courses: Map<string, import("@/lib/db").Course>; timeZone?: string }) {
+function ProjectDetail({ project, tasks, courses, timeZone }: { project: Project; tasks: Task[]; courses: Map<string, import("@/lib/db").Course>; timeZone?: string | undefined }) {
   const { data: milestones = [] } = useMilestones();
   const { data: profile } = useProfile();
   const saveM = useSave("milestones");

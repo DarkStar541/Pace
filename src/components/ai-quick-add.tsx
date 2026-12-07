@@ -138,11 +138,11 @@ export function AiQuickAdd() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={proposal.taskType} onValueChange={(value) => setProposal({ ...proposal, taskType: value })}>
+            <Select value={proposal.taskType} onValueChange={(value) => setProposal({ ...proposal, taskType: value as Proposal["taskType"] })}>
               <SelectTrigger aria-label="Task type"><SelectValue /></SelectTrigger>
               <SelectContent>{TASK_TYPES.map((type) => <SelectItem key={type} value={type}>{label(type)}</SelectItem>)}</SelectContent>
             </Select>
-            <Select value={proposal.priority} onValueChange={(value) => setProposal({ ...proposal, priority: value })}>
+            <Select value={proposal.priority} onValueChange={(value) => setProposal({ ...proposal, priority: value as Proposal["priority"] })}>
               <SelectTrigger aria-label="Priority"><SelectValue /></SelectTrigger>
               <SelectContent>{PRIORITIES.map((priority) => <SelectItem key={priority} value={priority}>{label(priority)}</SelectItem>)}</SelectContent>
             </Select>

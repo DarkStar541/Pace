@@ -82,7 +82,7 @@ export const useFocusSessions = () => useQuery(focusSessionsQuery);
 export function useTodayFocusSessions(timeZone: string | null | undefined, enabled = true) {
   const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const today = dateKeyInTimeZone(new Date(), zone);
-  const [year, month, day] = today.split("-").map(Number);
+  const [year, month, day] = today.split("-").map(Number) as [number, number, number];
   const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 
   return useQuery({
@@ -221,7 +221,7 @@ export function useSkipOccurrence() {
       const sid = seriesIdOf(t);
       const existing = unwrap(
         await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid)
-          .eq("planned_date", patch.planned_date).neq("status", "done").neq("id", t.id).limit(1),
+          .eq("planned_date", patch.planned_date ?? "").neq("status", "done").neq("id", t.id).limit(1),
       );
       if (existing.length) throw new Error("That next occurrence already exists. Refresh the task list before skipping.");
       unwrap(await supabase.from("tasks").update(patch).eq("id", t.id));

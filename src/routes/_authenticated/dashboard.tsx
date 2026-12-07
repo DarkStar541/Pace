@@ -216,6 +216,7 @@ function DashboardComposition(props: DashboardCompositionProps) {
   // and placement differ by theme, but hidden widgets stay hidden and saved order
   // remains the source of truth in both normal and Customize views.
   const themeLayoutClass = {
+    neutral: "",
     evergreen: "evergreen-widget-layout",
     "paper-ink": "paper-widget-layout",
     nocturne: "nocturne-widget-grid",
@@ -266,7 +267,7 @@ function DaydreamDashboard({ ctx }: { ctx: Ctx }) {
   const progress = todayProgress(ctx.tasks, new Date(), ctx.timeZone);
   const pct = Math.round(progress.completionRatio * 100);
   const todayKey = dateKeyInTimeZone(new Date(), ctx.timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const todayDate = new Date(year, month - 1, day);
   const days=Array.from({length:7},(_,i)=>addDays(startOfDay(todayDate),i));
   return (
@@ -385,7 +386,7 @@ function InstrumentGauge({ label, value, detail, ratio, tone }: { label: string;
   );
 }
 
-type Ctx = { tasks: Task[]; courses: Course[]; courseMap: Map<string, Course>; onOpen: (t: Task) => void; weekStartsOn: 0 | 1; fallback: number; timeZone?: string };
+type Ctx = { tasks: Task[]; courses: Course[]; courseMap: Map<string, Course>; onOpen: (t: Task) => void; weekStartsOn: 0 | 1; fallback: number; timeZone?: string | undefined };
 
 function TaskList({ items, ctx, empty }: { items: Task[]; ctx: Ctx; empty: string }) {
   if (!items.length) return <p className="py-3 text-sm text-muted-foreground">{empty}</p>;
@@ -459,7 +460,7 @@ function Workload({ tasks, weekStartsOn, fallback, timeZone }: Ctx) {
 
 function WeekStrip({ tasks, courseMap, onOpen, timeZone }: Ctx) {
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const todayDate = new Date(year, month - 1, day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(startOfDay(todayDate), i));
   const byDay = calendarDays(tasks.filter((t) => t.status !== "done"), timeZone);

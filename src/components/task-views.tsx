@@ -12,7 +12,7 @@ import { TaskRow, PRIORITY_CLASS } from "@/components/task-row";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-type ViewProps = { tasks: Task[]; courses: Map<string, Course>; onOpen: (t: Task) => void; timeZone?: string };
+type ViewProps = { tasks: Task[]; courses: Map<string, Course>; onOpen: (t: Task) => void; timeZone?: string | undefined };
 
 function useMove() {
   const qc = useQueryClient();

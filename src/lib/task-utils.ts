@@ -17,7 +17,7 @@ export const isDone = (t: TaskLike) => t.status === "done";
 /** Planned dates are calendar days (no time). Parse as local date. */
 export function parsePlanned(d: string | null): Date | null {
   if (!d) return null;
-  const [y = 1970, m = 1, day = 1] = d.split("-").map(Number);
+  const [y = 1970, m = 1, day = 1] = d.split("-").map(Number) as [number, number, number];
   return new Date(y, m - 1, day);
 }
 
@@ -53,7 +53,7 @@ export function dateTimeInputInTimeZone(iso: string, timeZone?: string | null) {
 /** Interpret a date/time input as wall-clock time in the saved IANA time zone. */
 export function dateTimeInTimeZoneToIso(dateKey: string, time: string, timeZone?: string | null): string {
   if (!timeZone) return new Date(`${dateKey}T${time || "23:59"}`).toISOString();
-  const [year, month, day] = dateKey.split("-").map(Number);
+  const [year, month, day] = dateKey.split("-").map(Number) as [number, number, number];
   const [hour, minute] = (time || "23:59").split(":").map(Number);
   const target = Date.UTC(year, month - 1, day, hour, minute);
   let candidate = target;
@@ -178,7 +178,7 @@ export function isUpcoming(t: TaskLike, days = 7, now = new Date(), timeZone?: s
   if (isDone(t) || !t.due_at) return false;
   const due = new Date(t.due_at);
   const todayKey = dateKeyInTimeZone(now, timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const calendarToday = new Date(year, month - 1, day);
   const endDate = toDateKey(addDays(calendarToday, days + 1));
   const endBoundary = dateTimeInTimeZoneToIso(endDate, "00:00", timeZone);

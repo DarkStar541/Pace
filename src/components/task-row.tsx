@@ -7,7 +7,7 @@ import { colorVar, useProfile, useToggleTask, type Course, type Task } from "@/l
 import { dateKeyInTimeZone, isOverdue, parsePlanned, toDateKey } from "@/lib/task-utils";
 import { cn } from "@/lib/utils";
 
-const rel = (d: Date, withTime = false, timeZone?: string) => {
+const rel = (d: Date, withTime = false, timeZone?: string | undefined) => {
   const dayKey = dateKeyInTimeZone(d, timeZone);
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
   const today = parsePlanned(todayKey);
@@ -22,7 +22,7 @@ const rel = (d: Date, withTime = false, timeZone?: string) => {
   return `${label} ${time}`;
 };
 
-const relPlanned = (dayKey: string, timeZone?: string) => {
+const relPlanned = (dayKey: string, timeZone?: string | undefined) => {
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
   const today = parsePlanned(todayKey);
   const tomorrowKey = today ? toDateKey(addDays(today, 1)) : "";
@@ -38,7 +38,7 @@ export const PRIORITY_CLASS: Record<string, string> = {
   urgent: "text-destructive",
 };
 
-export function TaskRow({ task, course, onOpen, compact, timeZone }: { task: Task; course?: Course | undefined; onOpen: (t: Task) => void; compact?: boolean; timeZone?: string }) {
+export function TaskRow({ task, course, onOpen, compact, timeZone }: { task: Task; course?: Course | undefined; onOpen: (t: Task) => void; compact?: boolean; timeZone?: string | undefined }) {
   const toggle = useToggleTask();
   const navigate = useNavigate();
   const profile = useProfile().data;
