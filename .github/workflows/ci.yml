@@ -50,3 +50,11 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Verify the Cloudflare Pages build
+        env:
+          CF_PAGES: "1"
+        run: |
+          npm run build
+          test -f dist/_worker.js/index.js || test -f dist/_worker.js/index.mjs
+          test -f dist/_routes.json
