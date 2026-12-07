@@ -16,8 +16,8 @@ CREATE TABLE profiles (
   short_break_minutes INTEGER NOT NULL DEFAULT 5,
   long_break_minutes INTEGER NOT NULL DEFAULT 15,
   long_break_every INTEGER NOT NULL DEFAULT 4,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z')
 ) STRICT;
 
 CREATE TABLE courses (
@@ -34,8 +34,8 @@ CREATE TABLE courses (
   notes TEXT,
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
   last_accessed_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z')
 ) STRICT;
 
 CREATE TABLE projects (
@@ -46,8 +46,8 @@ CREATE TABLE projects (
   description TEXT,
   due_at TEXT,
   status TEXT NOT NULL DEFAULT 'active',
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
   UNIQUE (id, user_id)
 ) STRICT;
 
@@ -59,7 +59,7 @@ CREATE TABLE milestones (
   due_at TEXT,
   done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
   position INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
   FOREIGN KEY (project_id, user_id) REFERENCES projects(id, user_id) ON DELETE CASCADE
 ) STRICT;
 
@@ -84,8 +84,8 @@ CREATE TABLE tasks (
   recurrence_end TEXT,
   recurrence_parent_id TEXT,
   completed_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
   UNIQUE (id, user_id)
 ) STRICT;
 
@@ -96,7 +96,7 @@ CREATE TABLE subtasks (
   title TEXT NOT NULL,
   done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
   position INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
   FOREIGN KEY (task_id, user_id) REFERENCES tasks(id, user_id) ON DELETE CASCADE
 ) STRICT;
 
@@ -106,12 +106,12 @@ CREATE TABLE focus_sessions (
   task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
   course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
   kind TEXT NOT NULL DEFAULT 'focus' CHECK (kind IN ('focus', 'short_break', 'long_break')),
-  started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z'),
   ended_at TEXT,
   planned_seconds INTEGER NOT NULL,
   duration_seconds INTEGER NOT NULL DEFAULT 0,
   completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z')
 ) STRICT;
 
 CREATE INDEX courses_owner_name ON courses(user_id, name);

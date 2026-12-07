@@ -26,6 +26,18 @@ The current checked-in environment points to the live Lovable backend. A hosting
 5. Move AI Quick Add to the Worker after data access is available. Preserve proposal validation, review-before-save and server-side rate limiting. The current function uses Gemini with a server-only key. Confirm the existing model and quota before changing providers.
 6. Keep staging separate from live data. After regression testing, schedule a source write pause and perform a final export, import and comparison before moving traffic. Retain the previous build and backend. If new data has been written after cutover, reconcile it before reverting data sources. Only retire the previous deployment after a verified backup and restore.
 
+### Prepare the app-only D1 import
+
+Run this after the private PostgreSQL restore. Use a protected directory outside the checkout. Set PostgreSQL connection settings through a private connection profile or password file. Keep the raw account export separate.
+
+```sh
+umask 077
+psql -X -qAt -v ON_ERROR_STOP=1 -f cloudflare/d1/export-workspace.sql > "$PACE_PRIVATE_DIR/workspace.jsonl"
+python3 cloudflare/d1/prepare-import.py "$PACE_PRIVATE_DIR/workspace.jsonl" "$PACE_PRIVATE_DIR/workspace-d1.sql"
+```
+
+The converter checks the source columns and relationships against the staged schema and prints table counts. Use a new staging D1 database with the workspace migration applied for the initial import. Verify the destination counts and restore against another fresh database. The SQL file contains private application records.
+
 ## Chromebook storage
 
 The alpha runs on Pages, Workers, D1 and cloud authentication. It can run while the Chromebook is asleep, disconnected or powered off. The free Pages hostname serves the website. A named Tunnel with a stable published hostname requires a domain managed by Cloudflare, so the alpha can defer the tunnel. Cloudflare’s temporary tunnels are for testing.
