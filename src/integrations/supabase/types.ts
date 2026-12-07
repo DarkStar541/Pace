@@ -26,12 +26,13 @@ export type Database = {
           last_accessed_at: string | null
           name: string
           notes: string | null
-          schedule: Json
+          schedule: NonNullable<Json>
           semester: string | null
           teacher: string | null
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[]
           archived?: boolean
@@ -43,7 +44,7 @@ export type Database = {
           last_accessed_at?: string | null
           name: string
           notes?: string | null
-          schedule?: Json
+          schedule?: NonNullable<Json>
           semester?: string | null
           teacher?: string | null
           updated_at?: string
@@ -60,7 +61,7 @@ export type Database = {
           last_accessed_at?: string | null
           name?: string
           notes?: string | null
-          schedule?: Json
+          schedule?: NonNullable<Json>
           semester?: string | null
           teacher?: string | null
           updated_at?: string
@@ -82,6 +83,7 @@ export type Database = {
           task_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           course_id?: string | null
@@ -136,6 +138,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -169,7 +172,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
-          dashboard_widgets: Json
+          dashboard_widgets: NonNullable<Json>
           default_duration_minutes: number
           default_priority: string
           default_task_view: string
@@ -185,9 +188,10 @@ export type Database = {
           updated_at: string
           week_starts_on: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          dashboard_widgets?: Json
+          dashboard_widgets?: NonNullable<Json>
           default_duration_minutes?: number
           default_priority?: string
           default_task_view?: string
@@ -205,7 +209,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          dashboard_widgets?: Json
+          dashboard_widgets?: NonNullable<Json>
           default_duration_minutes?: number
           default_priority?: string
           default_task_view?: string
@@ -235,6 +239,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           course_id?: string | null
           created_at?: string
@@ -277,6 +282,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -330,6 +336,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           course_id?: string | null
