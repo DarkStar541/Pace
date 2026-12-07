@@ -36,6 +36,13 @@
       "when": 1794610000000,
       "tag": "0004_ai_quick_add_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796682932082,
+      "tag": "0005_ai_quick_add_rate_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_quick_add_rate_limits: {
+        Row: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          request_count?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          request_count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
           aliases: string[]
@@ -414,7 +433,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_ai_quick_add_quota: {
+        Args: { p_limit?: number; p_user_id: string; p_window_start: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
