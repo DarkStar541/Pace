@@ -51,6 +51,9 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      - name: Verify the D1 schema
+        run: python3 cloudflare/d1/verify-schema.py
+
       - name: Verify the Cloudflare Pages build
         env:
           CF_PAGES: "1"
