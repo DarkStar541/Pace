@@ -7,6 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const workersBuild = process.env.WORKERS_CI === "1";
+if (workersBuild) {
+  process.env.VITE_PACE_OAUTH_BROKER_URL = "https://paces.lovable.app/~oauth/initiate";
+}
 
 export default defineConfig({
   ...(workersBuild && {
