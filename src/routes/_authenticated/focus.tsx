@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { notifyPace, remindersEnabled } from "@/lib/browser-notifications";
+import { notifyFocusOnce } from "@/lib/browser-notifications";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Check, Pause, Play, RotateCcw } from "lucide-react";
@@ -131,7 +131,7 @@ function FocusPage() {
         completed,
       });
       setTimer(null);
-      if (completed && remindersEnabled(profile.id)) void notifyPace(timer.kind === "focus" ? "Focus session complete" : "Break complete", "Your Pace timer has finished.", "pace-focus", "/focus");
+      if (completed) notifyFocusOnce(profile.id, timer.startedAt, timer.kind);
       toast.success(completed ? (timer.kind === "focus" ? "Focus session completed" : "Break completed") : "Session saved");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't save the focus session");

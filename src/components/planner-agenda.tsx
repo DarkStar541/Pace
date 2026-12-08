@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMemo } from "react";
 import { addDays, format, startOfWeek } from "date-fns";
 import { CalendarTask } from "@/components/calendar-task";
@@ -15,6 +16,7 @@ export function PlannerAgenda({
   weekStartsOn,
   timeZone,
   imported,
+  onCreateFromEvent,
 }: {
   range: Date;
   mode: "day" | "week";
@@ -24,6 +26,7 @@ export function PlannerAgenda({
   weekStartsOn: 0 | 1;
   timeZone: string;
   imported: CalendarFileEvent[];
+  onCreateFromEvent: (event: CalendarFileEvent) => void;
 }) {
   const first = mode === "week" ? startOfWeek(range, { weekStartsOn }) : range;
   const days = Array.from({ length: mode === "week" ? 7 : 1 }, (_, index) => addDays(first, index));
@@ -103,6 +106,9 @@ export function PlannerAgenda({
                   <span className="text-xs text-muted-foreground">
                     {item.startsAt ? clock.format(new Date(item.startsAt)) : "All day"} · Imported
                   </span>
+                  <Button size="sm" variant="ghost" onClick={() => onCreateFromEvent(item)}>
+                    Create task
+                  </Button>
                 </div>
               ))}
               {!hasItems && <p className="text-sm text-muted-foreground">Nothing scheduled.</p>}

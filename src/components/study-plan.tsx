@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { format } from "date-fns";
 import { useProfile, useTasks, useSave, type Task } from "@/lib/db";
+import { projectRecurringOccurrences } from "@/lib/recurrence";
 import { dateKeyInTimeZone, weeklyWorkload } from "@/lib/task-utils";
 import { LazyTaskDialog } from "@/components/lazy-task-dialog";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,9 @@ export function StudyPlan() {
     const ranked = open
       .filter((task) => !task.planned_date)
       .sort((a, b) => {
-        const dateOrder = (a.due_at ?? "~").localeCompare(b.due_at ?? "~");
+        const dateOrder =
+          (a.due_at ? Date.parse(a.due_at) : Infinity) -
+          (b.due_at ? Date.parse(b.due_at) : Infinity);
         return dateOrder || (order[a.priority] ?? 2) - (order[b.priority] ?? 2);
       });
     return ranked
@@ -42,17 +45,24 @@ export function StudyPlan() {
       })
       .slice(0, 5);
   }, [tasks, today, budget, fallback]);
-  const workload = useMemo(
-    () =>
-      weeklyWorkload(
-        tasks ?? [],
-        new Date(),
-        profile?.week_starts_on === 0 ? 0 : 1,
-        fallback,
-        timeZone,
-      ),
-    [tasks, profile?.week_starts_on, fallback, timeZone],
-  );
+  const workload = useMemo(() => {
+    const now = new Date();
+    const days = weeklyWorkload(
+      tasks ?? [],
+      now,
+      profile?.week_starts_on === 0 ? 0 : 1,
+      fallback,
+      timeZone,
+    );
+    const indexed = new Map(days.map((day) => [day.key, { ...day, projected: 0 }]));
+    const start = days[0]?.day ?? now;
+    const end = days.at(-1)?.day ?? start;
+    for (const occurrence of projectRecurringOccurrences(tasks ?? [], start, end, now, timeZone)) {
+      const day = indexed.get(occurrence.planned_date);
+      if (day) day.projected += occurrence.task.estimated_minutes ?? fallback;
+    }
+    return [...indexed.values()];
+  }, [tasks, profile?.week_starts_on, fallback, timeZone]);
   const matches = requested
     ? (tasks ?? [])
         .filter((task) => task.title.toLowerCase().includes(requested.title.toLowerCase()))
@@ -122,18 +132,23 @@ export function StudyPlan() {
         </p>
       )}
       <div className="border-t border-border pt-3">
-        <h3 className="text-sm font-semibold">This week’s scheduled workload</h3>
+        <h3 className="text-sm font-semibold">This week’s workload forecast</h3>
         <dl className="mt-2 grid grid-cols-7 gap-1 text-center text-xs">
           {workload.map((day) => {
             const label = format(day.day, "EEE");
             return (
               <div key={day.key} className="min-w-0 rounded-md bg-muted px-1 py-2">
                 <dt>{label}</dt>
-                <dd className="mt-1 font-medium tabular-nums">{day.minutes}m</dd>
+                <dd className="mt-1 font-medium tabular-nums">{day.minutes + day.projected}m</dd>
               </div>
             );
           })}
         </dl>
+        {workload.some((day) => day.projected > 0) && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Includes estimated time for upcoming recurring work.
+          </p>
+        )}
       </div>
       <form onSubmit={find} className="grid gap-2 border-t border-border pt-3">
         <label className="text-sm font-semibold">

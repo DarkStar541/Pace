@@ -17,6 +17,20 @@ jobs:
     name: Tests, lint, and production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pace_roadmap_test
+          POSTGRES_USER: pace_test
+          POSTGRES_PASSWORD: pace-test-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U pace_test -d pace_roadmap_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -53,3 +67,12 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Verify database permissions and recurrence
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
+          PGDATABASE: pace_roadmap_test
+          PGUSER: pace_test
+          PGPASSWORD: pace-test-only
+        run: bash scripts/test-roadmap-policies.sh

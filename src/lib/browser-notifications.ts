@@ -86,3 +86,26 @@ export function remindOncePerDay(profileId: string, date: string, count: number)
   if (navigator.locks) void navigator.locks.request(key, send);
   else void send();
 }
+
+export function notifyFocusOnce(profileId: string, startedAt: number, kind: string) {
+  if (!remindersEnabled(profileId) || notificationStatus() !== "granted") return;
+  const key = `${PREFERENCE}.focus.${profileId}`;
+  const send = async () => {
+    try {
+      if (localStorage.getItem(key) === String(startedAt)) return;
+      if (
+        await notifyPace(
+          kind === "focus" ? "Focus session complete" : "Break complete",
+          "Your Pace timer has finished.",
+          "pace-focus",
+          "/focus",
+        )
+      )
+        localStorage.setItem(key, String(startedAt));
+    } catch {
+      /* Browser storage is optional. */
+    }
+  };
+  if (navigator.locks) void navigator.locks.request(key, send);
+  else void send();
+}

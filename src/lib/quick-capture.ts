@@ -8,6 +8,7 @@ export type CaptureDraft = {
   dueDate: string;
   dueTime: string;
   plannedDate: string;
+  recurrenceEnd: string;
   taskType: string;
   priority: string;
   recurrence: "none" | "daily" | "weekly" | "monthly";
@@ -46,13 +47,20 @@ export function buildCaptureDrafts(
     let dueDate = "";
     let dueTime = "";
     let plannedDate = "";
+    let recurrenceEnd = "";
+    const repeats = /\b(?:every|each)\b/i.test(item);
     for (const [index, match] of matches.entries()) {
       const prefix = item.slice(
         index ? matches[index - 1]!.index + matches[index - 1]!.text.length : 0,
         match.index,
       );
       const day = toDateKey(match.start.date());
-      if (/\b(?:work(?:\s+on)?(?:\s+it)?|plan(?:ned)?(?:\s+for)?|start(?:ing)?)\s*$/i.test(prefix))
+      if (repeats && match.end && /\b(?:until|through)\b/i.test(match.text))
+        recurrenceEnd = toDateKey(match.end.date());
+      if (repeats && /\b(?:until|through)\s*$/i.test(prefix)) recurrenceEnd = day;
+      else if (
+        /\b(?:work(?:\s+on)?(?:\s+it)?|plan(?:ned)?(?:\s+for)?|start(?:ing)?)\s*$/i.test(prefix)
+      )
         plannedDate = day;
       else if (!dueDate) {
         dueDate = day;
@@ -112,6 +120,7 @@ export function buildCaptureDrafts(
       dueDate,
       dueTime,
       plannedDate,
+      recurrenceEnd,
       taskType,
       priority: /\b(?:urgent|asap|high priority)\b/i.test(item) ? "high" : "medium",
       recurrence,

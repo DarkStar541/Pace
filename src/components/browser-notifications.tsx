@@ -13,6 +13,7 @@ import { tasksQuery } from "@/lib/db";
 import { dateKeyInTimeZone, uniqueDeadlineTasks } from "@/lib/task-utils";
 import {
   notificationStatus,
+  notifyFocusOnce,
   notifyPace,
   remindOncePerDay,
   remindersEnabled,
@@ -41,6 +42,40 @@ export function DeadlineNotifications({
       window.removeEventListener("pace-reminders-changed", sync);
     };
   }, [profileId]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const check = () => {
+      try {
+        const raw = localStorage.getItem(`pace-focus-timer:${profileId}`);
+        if (!raw) return;
+        const timer = JSON.parse(raw) as {
+          pausedRemainingMs: number | null;
+          startedAt: number;
+          endsAt: number;
+          kind: string;
+        };
+        const delay = Date.now() - timer.endsAt;
+        if (
+          timer.pausedRemainingMs === null &&
+          delay >= 0 &&
+          delay <= 43_200_000 &&
+          Number.isFinite(timer.startedAt)
+        ) {
+          notifyFocusOnce(profileId, timer.startedAt, timer.kind);
+        }
+      } catch {
+        /* Browser storage is optional. */
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 1_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [enabled, profileId]);
 
   useEffect(() => {
     if (!enabled || !tasks) return;

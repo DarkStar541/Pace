@@ -41,6 +41,7 @@ function CalendarPage() {
   const weekStartsOn = profile?.week_starts_on === 0 ? 0 : 1;
   const [showCompleted, setShowCompleted] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
+  const [calendarDraft, setCalendarDraft] = useState<CalendarFileEvent | null>(null);
   const courseMap = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
   const visibleTasks = useMemo(
     () => tasks.filter((task) => showCompleted || task.status !== "done"),
@@ -116,14 +117,15 @@ function CalendarPage() {
             <Button size="sm" variant="ghost" onClick={() => setSelectedDay(undefined)}>Today</Button>
             <span className="text-sm font-medium" aria-live="polite">{view === "week" ? "Week of " : ""}{format(view === "week" ? startOfWeek(range, { weekStartsOn }) : range, "MMMM d, yyyy")}</span>
           </div>
-          <PlannerAgenda mode={view} range={range} tasks={visibleTasks} courses={courseMap} onOpen={setEditing} weekStartsOn={weekStartsOn} timeZone={timeZone} imported={imported} />
+          <PlannerAgenda mode={view} range={range} tasks={visibleTasks} courses={courseMap} onOpen={setEditing} weekStartsOn={weekStartsOn} timeZone={timeZone} imported={imported} onCreateFromEvent={setCalendarDraft} />
         </>
       )}
-      {editing && (
+      {(editing || calendarDraft) && (
         <LazyTaskDialog
           open={true}
-          onOpenChange={(open) => { if (!open) setEditing(null); }}
+          onOpenChange={(open) => { if (!open) { setEditing(null); setCalendarDraft(null); } }}
           task={editing}
+          {...(calendarDraft ? { defaults: { title: calendarDraft.title, due_at: calendarDraft.startsAt, planned_date: calendarDraft.startsAt ? null : calendarDraft.day } } : {})}
         />
       )}
     </div>

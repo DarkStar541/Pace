@@ -68,6 +68,17 @@ export function CaptureInbox() {
       )
     )
       return;
+    if (
+      drafts.some(
+        (draft) =>
+          draft.recurrence !== "none" &&
+          ((!draft.dueDate && !draft.recurrenceEnd) ||
+            (draft.recurrenceEnd && draft.recurrenceEnd < draft.plannedDate)),
+      )
+    ) {
+      toast.error("Repeating tasks need an end date on or after their first work date.");
+      return;
+    }
     gate.current = true;
     setSaving(true);
     try {
@@ -84,6 +95,7 @@ export function CaptureInbox() {
             task_type: draft.taskType,
             priority: draft.priority,
             recurrence: draft.recurrence,
+            recurrence_end: draft.recurrence === "none" ? null : draft.recurrenceEnd || null,
             estimated_minutes: profile?.default_duration_minutes ?? 60,
           })),
           { onConflict: "id", ignoreDuplicates: true },
@@ -230,6 +242,18 @@ export function CaptureInbox() {
                     ))}
                   </SelectContent>
                 </Select>
+                {draft.recurrence !== "none" && (
+                  <label className="grid gap-1 text-xs">
+                    Repeat until
+                    <Input
+                      type="date"
+                      min={draft.plannedDate}
+                      required={!draft.dueDate}
+                      value={draft.recurrenceEnd}
+                      onChange={(event) => patch(draft.id, { recurrenceEnd: event.target.value })}
+                    />
+                  </label>
+                )}
                 <Select
                   value={draft.taskType}
                   onValueChange={(value) => patch(draft.id, { taskType: value })}
