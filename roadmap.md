@@ -47,6 +47,7 @@ Status key:
 
 ### App shell and core pages
 - ~~[x]~~ Refresh the app shell, wordmark and navigation styling
+- [~] Design and set a new Pace favicon (single designed mark, square, browser + home-screen sizes)
 - ~~[x]~~ Add shared page-header styling and responsive layout foundations
 - ~~[x]~~ Refresh Courses index/detail hierarchy
 - [~] Dashboard: neutral surface, header, cards and spacing foundations are in place; Pace metadata and timezone behavior corrected; finish the full page review
