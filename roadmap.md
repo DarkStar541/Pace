@@ -129,6 +129,12 @@ Status key:
 - [ ] Add carefully scoped offline support for static app assets only; never cache private API responses or user workspace data without an explicit offline-sync design
 - [ ] Evaluate native packaging only if PWA limitations block a concrete requirement (e.g. app-store distribution or platform-specific integrations)
 
+### Browser notifications
+- [x] Request browser permission from Settings and send a test notification.
+- [x] Show a daily deadline summary and focus timer alerts while Pace is open. Keep task titles out of notifications.
+- [~] Implement optional Web Push reminders when Pace is closed. Deploy, schedule, and verify delivery on real devices.
+- [ ] Verify notifications and install behavior on real Android and iPhone/iPad devices.
+
 ## 8. Release readiness
 - ~~[x]~~ Run the full test suite, including recurrence, timezone and daylight-saving tests (GitHub Actions passed).
 - ~~[x]~~ Run static lint and production build (GitHub Actions passed).
@@ -162,3 +168,16 @@ Recent code work on `design/neutral-apple-inspired`: responsive app-shell breakp
 Stage 3 preparation: secure AI Quick Add & Capture Inbox architecture is documented in `docs/stage-3-ai-quick-add-architecture.md`. Before implementation, confirm supported server-side execution and secret configuration. The model must propose structured task data only; it must not write tasks. Require user confirmation before task creation. Canvas LMS and Google Calendar remain later Stage 3 integration investigations; AI Hub & Knowledge Library remains Stage 4.
 
 The `main` branch remains untouched. Do not merge without explicit approval.
+
+## Roadmap delivery on the edits branch
+
+- [x] Add day/week agendas alongside the long-range calendar, and browser-local calendar file import/export.
+- [x] Add a private Capture Inbox with reviewable local multi-task drafting and recurrence choices.
+- [x] Add daily time-budget suggestions, workload forecasts, task lookup commands, and focus breakdowns by course/task.
+- [x] Add private course and workspace resources with notes, links, and file storage.
+- [x] Add invite-only study spaces, shared assignments, links, status updates, and membership controls.
+- [x] Add client Web Push subscription management and the scheduled deadline function.
+- [~] Apply migrations and deploy the notification function in Lovable. Verify delivery and two-account isolation in the published app.
+- [x] Preserve the current visual system while adding controls for the new workflows.
+
+See [Roadmap release](docs/roadmap-release.md) for setup, functional verification, and remaining provider or device dependencies.

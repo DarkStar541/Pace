@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      browser_push_subscriptions: {
+        Row: { user_id: string; endpoint: string; p256dh: string; auth_key: string; last_sent: string | null }
+        Insert: { endpoint: string; p256dh: string; auth_key: string }
+        Update: never
+        Relationships: []
+      }
+      study_spaces: {
+        Row: { id: string; title: string; owner_id: string; created_at: string }
+        Insert: never
+        Update: { title: string }
+        Relationships: []
+      }
+      study_space_members: {
+        Row: { space_id: string; user_id: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      study_items: {
+        Row: { id: string; space_id: string; author_id: string | null; kind: "task" | "resource"; title: string; due_date: string | null; url: string | null; done: boolean; created_at: string }
+        Insert: { space_id: string; kind: "task" | "resource"; title: string; due_date?: string | null; url?: string | null }
+        Update: { done: boolean }
+        Relationships: []
+      }
+      library_entries: {
+        Row: { id: string; user_id: string; course_id: string | null; title: string; notes: string; url: string | null; file_path: string | null; file_name: string | null; created_at: string }
+        Insert: { course_id?: string | null; title: string; notes?: string; url?: string | null; file_path?: string | null; file_name?: string | null }
+        Update: { title?: string; notes?: string; url?: string | null }
+        Relationships: []
+      }
+      capture_inbox: {
+        Row: { id: string; user_id: string; text: string; created_at: string }
+        Insert: { text: string }
+        Update: never
+        Relationships: []
+      }
       ai_quick_add_rate_limits: {
         Row: {
           request_count: number
@@ -433,6 +469,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pace_set_task_completion: { Args: { p_task: string; p_done: boolean; p_has_next: boolean; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
+      pace_skip_task_occurrence: { Args: { p_task: string; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
+      pace_create_space: { Args: { p_title: string }; Returns: string }
+      pace_invite_to_space: { Args: { p_space: string }; Returns: string }
+      pace_join_space: { Args: { p_code: string }; Returns: string }
+      pace_remove_space_member: { Args: { p_space: string; p_member: string }; Returns: undefined }
+      pace_edit_study_item: { Args: { p_item: string; p_title: string; p_due: string | null; p_url: string | null }; Returns: undefined }
+      pace_revoke_space_invites: { Args: { p_space: string }; Returns: undefined }
+      pace_leave_space: { Args: { p_space: string }; Returns: undefined }
+
       consume_ai_quick_add_quota: {
         Args: { p_limit?: number; p_user_id: string; p_window_start: string }
         Returns: boolean

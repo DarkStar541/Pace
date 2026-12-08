@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { BrowserNotificationSettings } from "@/components/browser-notifications";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useProfile, useSave } from "@/lib/db";
@@ -28,10 +29,9 @@ type InstallPromptEvent = Event & {
 };
 
 const UPCOMING = [
-  ["AI Quick Add & Capture Inbox", "Planned"],
-  ["Canvas LMS", "Stage 3"],
-  ["Google Calendar", "Stage 3"],
-  ["AI Hub & Knowledge Library", "Stage 4"],
+  ["Direct Canvas LMS connection", "Planned"],
+  ["Live Google Calendar sync", "Planned"],
+  ["Notifications when Pace is closed", "Planned"],
 ] as const;
 
 function SettingsPage() {
@@ -151,7 +151,7 @@ function SettingsPage() {
           <div className="rounded-lg border border-border bg-muted/40 p-3">
             <p className="text-sm font-medium">iPhone or iPad</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-              <li>Open <a className="font-medium text-foreground underline underline-offset-4" href="https://saispace.lovable.app">saispace.lovable.app</a> in Safari.</li>
+              <li>Open <a className="font-medium text-foreground underline underline-offset-4" href="https://paces.lovable.app">paces.lovable.app</a> in Safari.</li>
               <li>Tap Share, then Add to Home Screen.</li>
               <li>Leave “Open as Web App” enabled, then tap Add.</li>
             </ol>
@@ -166,6 +166,13 @@ function SettingsPage() {
           </div>
           <p className="text-xs text-muted-foreground">Pace uses the same online account and data as the website. Offline task creation and native app-store distribution are not enabled yet.</p>
         </Card>
+        <Card title="Browser notifications"><BrowserNotificationSettings profileId={profile.id} /></Card>
+        <Card title="Focus defaults">
+          <Row label="Focus session"><Input aria-label="Focus session minutes" type="number" min={5} max={180} value={f.focus_minutes} onChange={set("focus_minutes")} /></Row>
+          <Row label="Short break"><Input aria-label="Short break minutes" type="number" min={1} max={60} value={f.short_break_minutes} onChange={set("short_break_minutes")} /></Row>
+          <Row label="Long break"><Input aria-label="Long break minutes" type="number" min={1} max={60} value={f.long_break_minutes} onChange={set("long_break_minutes")} /></Row>
+          <Row label="Sessions before a long break"><Input aria-label="Sessions before a long break" type="number" min={2} max={12} value={f.long_break_every} onChange={set("long_break_every")} /></Row>
+        </Card>
         <Card title="Task defaults">
           <Row label="Default task view">
             <Select value={f.default_task_view} onValueChange={(value) => setF((p) => ({ ...p, default_task_view: value }))}><SelectTrigger className={sel}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="list">List</SelectItem><SelectItem value="board">Board</SelectItem><SelectItem value="calendar">Calendar</SelectItem></SelectContent></Select>
@@ -178,6 +185,13 @@ function SettingsPage() {
         <Button type="submit" disabled={save.isPending}>Save settings</Button>
       </form>
 
+      <Card title="Study workspace" className="mt-6">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline"><Link to="/study">Study tools</Link></Button>
+          <Button asChild size="sm" variant="outline"><Link to="/spaces">Study spaces</Link></Button>
+          <Button asChild size="sm" variant="outline"><Link to="/calendar">Calendar import and export</Link></Button>
+        </div>
+      </Card>
       <Card title="Coming next" className="mt-10">
         <p className="text-sm text-muted-foreground">These aren't connected yet — they'll appear here as each stage ships.</p>
         <ul className="mt-2 divide-y divide-border">

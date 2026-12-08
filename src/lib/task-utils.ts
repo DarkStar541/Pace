@@ -194,12 +194,18 @@ export function workDay(t: TaskLike, timeZone?: string | null): Date | null {
 export function weeklyWorkload(tasks: TaskLike[], now = new Date(), weekStartsOn: 0 | 1 = 1, fallbackMinutes = 60, timeZone?: string | null) {
   const calendarToday = parsePlanned(dateKeyInTimeZone(now, timeZone)) ?? now;
   const start = startOfWeek(calendarToday, { weekStartsOn });
-  return Array.from({ length: 7 }, (_, i) => {
+  const days = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(start, i);
-    const key = toDateKey(day);
-    const minutes = tasks.filter((t) => !isDone(t)).filter((t) => { const w = workDay(t, timeZone); return w && toDateKey(w) === key; }).reduce((sum, t) => sum + (t.estimated_minutes ?? fallbackMinutes), 0);
-    return { day, key, minutes };
+    return { day, key: toDateKey(day), minutes: 0 };
   });
+  const index = new Map(days.map((day) => [day.key, day]));
+  for (const task of tasks) {
+    if (isDone(task)) continue;
+    const scheduled = workDay(task, timeZone);
+    const entry = scheduled ? index.get(toDateKey(scheduled)) : undefined;
+    if (entry) entry.minutes += task.estimated_minutes ?? fallbackMinutes;
+  }
+  return days;
 }
 export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export const STATUSES = ["todo", "in_progress", "done"] as const;

@@ -40,7 +40,10 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/ai-quick-add/index.ts
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/ai-quick-add/index.ts supabase/functions/send-deadline-push/index.ts
+
+      - name: Type-check app
+        run: bunx tsc --noEmit
 
       - name: Run unit tests
         run: npm test

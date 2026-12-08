@@ -179,9 +179,17 @@ export function useToggleTask() {
   return useMutation({
     mutationFn: async (t: Task) => {
       const done = t.status !== "done";
+      const patch = done && t.recurrence !== "none" ? nextInstancePatch(t, new Date(), profile?.timezone) : null;
+      const atomic = await supabase.rpc("pace_set_task_completion", {
+        p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: patch?.due_at ?? null, p_next_planned: patch?.planned_date ?? null,
+      });
+      // Older Lovable deployments can still complete tasks until the migration is applied.
+      if (atomic.error?.code !== "PGRST202") {
+        unwrap(atomic);
+        return;
+      }
       unwrap(await supabase.from("tasks").update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null }).eq("id", t.id));
       if (done && t.recurrence !== "none") {
-        const patch = nextInstancePatch(t, new Date(), profile?.timezone);
         if (!patch) return; // series ended
         const sid = seriesIdOf(t);
         // Prevent duplicates: if an open instance of this series already exists, don't spawn another.
@@ -218,6 +226,13 @@ export function useSkipOccurrence() {
     mutationFn: async (t: Task) => {
       const patch = nextInstancePatch(t, new Date(), profile?.timezone);
       if (!patch) throw new Error("This series has ended — no future occurrences.");
+      const atomic = await supabase.rpc("pace_skip_task_occurrence", {
+        p_task: t.id, p_next_due: patch.due_at, p_next_planned: patch.planned_date,
+      });
+      if (atomic.error?.code !== "PGRST202") {
+        unwrap(atomic);
+        return;
+      }
       const sid = seriesIdOf(t);
       const existing = unwrap(
         await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid)

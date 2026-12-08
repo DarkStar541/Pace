@@ -49,7 +49,7 @@ export function ListView({ tasks, courses, onOpen, timeZone }: ViewProps) {
     if (g["No deadline"].length) out.push(["No deadline", g["No deadline"]]);
     if (g.Done.length) out.push(["Done", g.Done]);
     return out;
-  }, [tasks]);
+  }, [tasks, timeZone]);
 
   if (!tasks.length) return <Empty />;
   return (

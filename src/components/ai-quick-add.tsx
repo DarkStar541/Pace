@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Sparkles, WandSparkles, Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+
 import { useCourses, useProfile, useSave } from "@/lib/db";
 import { dateTimeInTimeZoneToIso, PRIORITIES, TASK_TYPES } from "@/lib/task-utils";
 import { aiQuickAddProposalSchema, type AiQuickAddProposal } from "@/lib/ai-quick-add";
@@ -30,22 +30,22 @@ export function AiQuickAdd() {
     setParsing(true);
     setProposal(null);
     try {
-      const { data, error } = await supabase.functions.invoke("ai-quick-add", {
-        body: { text: capture.trim() },
+      const { buildCaptureDrafts } = await import("@/lib/quick-capture");
+      const drafts = buildCaptureDrafts(capture, courses, profile?.timezone ?? "UTC");
+      if (drafts.length !== 1) throw new Error("Open the capture inbox to review multiple tasks.");
+      const draft = drafts[0]!;
+      const course = courses.find((item) => item.id === draft.courseId);
+      const validated = aiQuickAddProposalSchema.safeParse({
+        title: draft.title.slice(0, 160), description: null, courseId: course?.id ?? null,
+        courseName: course?.name ?? null, courseUnresolved: draft.warning.startsWith("Multiple courses"),
+        taskType: draft.taskType, priority: draft.priority, dueDate: draft.dueDate || null,
+        dueTime: draft.dueTime || null, plannedDate: draft.plannedDate || null,
+        estimatedMinutes: profile?.default_duration_minutes ?? null,
+        clarificationQuestion: draft.recurrence !== "none"
+          ? "Open the capture inbox to set the repeat schedule for this task."
+          : draft.warning || null,
       });
-      if (error) {
-        let detail = data?.error as string | undefined;
-        const response = (error as { context?: unknown }).context;
-        if (!detail && response instanceof Response) {
-          try {
-            const payload = await response.clone().json() as { error?: string };
-            detail = payload.error;
-          } catch { /* Use the SDK's safe generic message below. */ }
-        }
-        throw new Error(detail || error.message || "Couldn't interpret that capture.");
-      }
-      const validated = aiQuickAddProposalSchema.safeParse(data?.proposal);
-      if (!validated.success) throw new Error(data?.error || "The AI returned an invalid proposal. Try again.");
+      if (!validated.success) throw new Error("Couldn't prepare this task. Try a shorter description.");
       setProposal(validated.data);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "AI Quick Add is unavailable.");
@@ -105,7 +105,7 @@ export function AiQuickAdd() {
           className="min-h-20 resize-y"
         />
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground">{capture.length}/500 · Nothing is saved until you confirm</span>
+          <span className="text-xs text-muted-foreground">{capture.length}/500 · Drafted on this device</span>
           <Button type="submit" disabled={!capture.trim() || parsing} size="sm">
             <WandSparkles className="size-4" />
             {parsing ? "Thinking…" : "Create proposal"}

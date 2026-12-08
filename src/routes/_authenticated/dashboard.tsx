@@ -405,7 +405,7 @@ function Widget({ id, ...ctx }: { id: string } & Ctx) {
     case "workload": return <Workload {...ctx} />;
     case "calendar": return <WeekStrip {...ctx} />;
     case "courses": return <RecentCourses courses={ctx.courses} />;
-    case "ai": return <AiQuickAdd />;
+    case "ai": return <><AiQuickAdd /><Link className="mt-3 inline-block text-sm text-primary underline underline-offset-4" to="/study">Open the capture inbox</Link></>;
     default: return null;
   }
 }

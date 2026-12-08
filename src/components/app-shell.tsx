@@ -1,7 +1,8 @@
+import { DeadlineNotifications } from "@/components/browser-notifications";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpen, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
+import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, Plus, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/lib/db";
 import { applyTheme, applyStyle, getSavedStyle } from "@/lib/theme";
@@ -19,6 +20,7 @@ const NAV = [
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
+const DESKTOP_NAV = [...NAV.slice(0, -1), { to: "/study" as const, label: "Study tools", icon: BookOpenCheck }, { to: "/spaces" as const, label: "Study spaces", icon: Users }, NAV[7]];
 
 function Wordmark() {
   return (
@@ -64,6 +66,9 @@ export function AppShell() {
   }, []);
 
   async function signOut() {
+    // Stop this browser's subscription before invalidating its account session.
+    const { disableWebPush } = await import("@/lib/web-push");
+    await Promise.race([disableWebPush().catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast.error("Couldn't sign out. Please try again.");
@@ -78,6 +83,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background">
+      {profile && <DeadlineNotifications profileId={profile.id} timeZone={profile.timezone} />}
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-[15.5rem] flex-col overflow-y-auto overscroll-contain px-5 py-7">
         <Wordmark />
         <Button className="app-new-task-button mt-9 h-11 justify-start gap-2 rounded-xl shadow-card" onClick={() => setAddOpen(true)}>
@@ -86,7 +92,7 @@ export function AppShell() {
         </Button>
         <div className="mt-10 mb-2 px-3"><p className="text-xs font-medium text-muted-foreground">Workspace</p></div>
         <nav className="mt-3 flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}

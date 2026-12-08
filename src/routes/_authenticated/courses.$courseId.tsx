@@ -1,6 +1,7 @@
+import { LibraryEntries } from "@/components/library-entries";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Archive, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Archive, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -108,7 +109,7 @@ function CoursePage() {
             </div>
           </Section>
           <Section title="Resources">
-            <p className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground"><FileUp className="size-4" /> File uploads open with the Knowledge Library (Stage 4).</p>
+            <LibraryEntries courseId={course.id} />
           </Section>
         </div>
       </div>
