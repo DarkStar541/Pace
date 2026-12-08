@@ -21,7 +21,7 @@ Quick Add uses a local rules-based parser. It can draft and suggest changes with
 ## Lovable setup
 
 1. Confirm Lovable is previewing `design/neutral-apple-inspired`. Leave `main` and the Cloudflare migration branch in place.
-2. In the intended Lovable Cloud database, ask Lovable to check the applied migrations and apply any missing repository migrations in order. New migrations are `0006_shared_study_spaces.sql` through `0010_private_library_files.sql`. Also verify `0002_multi_user_relationship_hardening.sql` and `0003_user_query_indexes.sql` were applied. Migration 0010 creates the private `pace-library` bucket and file policies. Leave the bucket private.
+2. In the intended Lovable Cloud database, ask Lovable to check the applied migrations and apply any missing repository migrations in order. New migrations are `0006_shared_study_spaces.sql` through `0011_browser_push_subscription_retry.sql`. Also verify `0002_multi_user_relationship_hardening.sql` and `0003_user_query_indexes.sql` were applied. Migration 0010 creates the private `pace-library` bucket and file policies. Leave the bucket private.
 3. Publish only when the branch preview is verified, and review the existing site’s sign-in redirects when publishing. Quick Add requires no model key.
 
 ## Optional background browser delivery

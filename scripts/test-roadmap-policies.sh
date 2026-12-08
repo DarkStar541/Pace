@@ -42,7 +42,11 @@ INSERT INTO public.tasks(id,title,recurrence,due_at,planned_date)
 SELECT public.pace_set_task_completion('00000000-0000-0000-0000-000000000300',true,true,'2026-12-08T14:00Z','2026-12-08');
 SELECT public.pace_set_task_completion('00000000-0000-0000-0000-000000000300',true,true,'2026-12-08T14:00Z','2026-12-08');
 INSERT INTO public.browser_push_subscriptions(endpoint,p256dh,auth_key)
- VALUES ('https://fcm.googleapis.com/fcm/send/fake',repeat('A',87),repeat('A',22));
+ VALUES ('https://fcm.googleapis.com/fcm/send/fake',repeat('A',87),repeat('A',22))
+ ON CONFLICT (user_id, endpoint) DO NOTHING;
+INSERT INTO public.browser_push_subscriptions(endpoint,p256dh,auth_key)
+ VALUES ('https://fcm.googleapis.com/fcm/send/fake',repeat('A',87),repeat('A',22))
+ ON CONFLICT (user_id, endpoint) DO NOTHING;
 INSERT INTO storage.objects VALUES ('pace-library',auth.uid()::text||'/private-object');
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.tasks) <> 2 THEN RAISE EXCEPTION 'Repeated completion generated the wrong number of tasks'; END IF;
