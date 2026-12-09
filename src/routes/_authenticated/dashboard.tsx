@@ -19,6 +19,7 @@ import { QueryState } from "@/components/query-state";
 import { AiQuickAdd } from "@/components/ai-quick-add";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Dashboard — Pace" }, { name: "description", content: "Today's work, deadlines and exams at a glance." }, { property: "og:title", content: "Dashboard — Pace" }, { property: "og:description", content: "Today's work, deadlines and exams at a glance." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Dashboard,
 });
@@ -216,6 +217,7 @@ function DashboardComposition(props: DashboardCompositionProps) {
   // and placement differ by theme, but hidden widgets stay hidden and saved order
   // remains the source of truth in both normal and Customize views.
   const themeLayoutClass = {
+    neutral: "",
     evergreen: "evergreen-widget-layout",
     "paper-ink": "paper-widget-layout",
     nocturne: "nocturne-widget-grid",
@@ -266,7 +268,7 @@ function DaydreamDashboard({ ctx }: { ctx: Ctx }) {
   const progress = todayProgress(ctx.tasks, new Date(), ctx.timeZone);
   const pct = Math.round(progress.completionRatio * 100);
   const todayKey = dateKeyInTimeZone(new Date(), ctx.timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const todayDate = new Date(year, month - 1, day);
   const days=Array.from({length:7},(_,i)=>addDays(startOfDay(todayDate),i));
   return (
@@ -385,7 +387,7 @@ function InstrumentGauge({ label, value, detail, ratio, tone }: { label: string;
   );
 }
 
-type Ctx = { tasks: Task[]; courses: Course[]; courseMap: Map<string, Course>; onOpen: (t: Task) => void; weekStartsOn: 0 | 1; fallback: number; timeZone?: string };
+type Ctx = { tasks: Task[]; courses: Course[]; courseMap: Map<string, Course>; onOpen: (t: Task) => void; weekStartsOn: 0 | 1; fallback: number; timeZone?: string | undefined };
 
 function TaskList({ items, ctx, empty }: { items: Task[]; ctx: Ctx; empty: string }) {
   if (!items.length) return <p className="py-3 text-sm text-muted-foreground">{empty}</p>;
@@ -403,7 +405,7 @@ function Widget({ id, ...ctx }: { id: string } & Ctx) {
     case "workload": return <Workload {...ctx} />;
     case "calendar": return <WeekStrip {...ctx} />;
     case "courses": return <RecentCourses courses={ctx.courses} />;
-    case "ai": return <AiQuickAdd />;
+    case "ai": return <><AiQuickAdd /><Link className="mt-3 inline-block text-sm text-primary underline underline-offset-4" to="/study">Open the capture inbox</Link></>;
     default: return null;
   }
 }
@@ -459,7 +461,7 @@ function Workload({ tasks, weekStartsOn, fallback, timeZone }: Ctx) {
 
 function WeekStrip({ tasks, courseMap, onOpen, timeZone }: Ctx) {
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const todayDate = new Date(year, month - 1, day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(startOfDay(todayDate), i));
   const byDay = calendarDays(tasks.filter((t) => t.status !== "done"), timeZone);

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
@@ -82,7 +83,7 @@ export const useFocusSessions = () => useQuery(focusSessionsQuery);
 export function useTodayFocusSessions(timeZone: string | null | undefined, enabled = true) {
   const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const today = dateKeyInTimeZone(new Date(), zone);
-  const [year, month, day] = today.split("-").map(Number);
+  const [year, month, day] = today.split("-").map(Number) as [number, number, number];
   const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 
   return useQuery({
@@ -142,6 +143,45 @@ export function useSave(table: TableName) {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
+export const cloudQuickAddQuery = queryOptions({
+  queryKey: ["cloud-quick-add"],
+  staleTime: STALE,
+  retry: false,
+  queryFn: async () => {
+    const { data } = await supabase.functions.invoke<{ available: boolean }>("cloud-quick-add", { body: { action: "status" } });
+    return data?.available === true;
+  },
+});
+
+export async function cloudTaskDrafts(text: string, today: string) {
+  const { data, error } = await supabase.functions.invoke<{ drafts: unknown[] }>("cloud-quick-add", { body: { text, today } });
+  if (error || !Array.isArray(data?.drafts)) throw new Error("Cloud AI is unavailable.");
+  return data.drafts;
+}
+
+export async function requestCanvas<T>(body: { action?: string; token?: string; courseId?: string }) {
+  const { data, error } = await supabase.functions.invoke<T>("canvas-preview", { body });
+  if (!error && data) return data;
+  if (error instanceof FunctionsHttpError) {
+    const response = error.context as Response;
+    const payload = await response.json().catch(() => null);
+    if (typeof payload?.error === "string") throw new Error(payload.error);
+    if (response.status === 404) throw new Error("Ask your Pace admin to deploy the Canvas preview function.");
+  }
+  throw new Error("Couldn’t load Canvas. Try again.");
+}
+
+export async function importCanvasCourse(args: Database["public"]["Functions"]["pace_import_canvas_course"]["Args"]) {
+  const result = await supabase.rpc("pace_import_canvas_course", args);
+  if (result.error?.code === "PGRST202") throw new Error("Ask your Pace admin to apply the Canvas migration.");
+  if (result.error?.code === "23505") throw new Error("This course was just linked. Refresh the preview before trying again.");
+  return unwrap(result);
+}
+
+export async function saveTaskDrafts(rows: TaskInsert[]) {
+  unwrap(await supabase.from("tasks").upsert(rows, { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }));
+}
+
 export function useRemove(table: TableName) {
   const qc = useQueryClient();
   const key = keyOf(table);
@@ -179,9 +219,17 @@ export function useToggleTask() {
   return useMutation({
     mutationFn: async (t: Task) => {
       const done = t.status !== "done";
+      const patch = done && t.recurrence !== "none" ? nextInstancePatch(t, new Date(), profile?.timezone) : null;
+      const atomic = await supabase.rpc("pace_set_task_completion", {
+        p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: patch?.due_at ?? null, p_next_planned: patch?.planned_date ?? null,
+      });
+      // Older Lovable deployments can still complete tasks until the migration is applied.
+      if (atomic.error?.code !== "PGRST202") {
+        unwrap(atomic);
+        return;
+      }
       unwrap(await supabase.from("tasks").update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null }).eq("id", t.id));
       if (done && t.recurrence !== "none") {
-        const patch = nextInstancePatch(t, new Date(), profile?.timezone);
         if (!patch) return; // series ended
         const sid = seriesIdOf(t);
         // Prevent duplicates: if an open instance of this series already exists, don't spawn another.
@@ -189,7 +237,7 @@ export function useToggleTask() {
           await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid).neq("status", "done").neq("id", t.id).limit(1),
         );
         if (existing.length) return;
-        const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, ...rest } = t;
+        const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, canvas_ref: _canvas, ...rest } = t;
         unwrap(await supabase.from("tasks").insert({ ...rest, status: "todo", ...patch, recurrence_parent_id: sid }));
       }
     },
@@ -218,10 +266,17 @@ export function useSkipOccurrence() {
     mutationFn: async (t: Task) => {
       const patch = nextInstancePatch(t, new Date(), profile?.timezone);
       if (!patch) throw new Error("This series has ended — no future occurrences.");
+      const atomic = await supabase.rpc("pace_skip_task_occurrence", {
+        p_task: t.id, p_next_due: patch.due_at, p_next_planned: patch.planned_date,
+      });
+      if (atomic.error?.code !== "PGRST202") {
+        unwrap(atomic);
+        return;
+      }
       const sid = seriesIdOf(t);
       const existing = unwrap(
         await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid)
-          .eq("planned_date", patch.planned_date).neq("status", "done").neq("id", t.id).limit(1),
+          .eq("planned_date", patch.planned_date ?? "").neq("status", "done").neq("id", t.id).limit(1),
       );
       if (existing.length) throw new Error("That next occurrence already exists. Refresh the task list before skipping.");
       unwrap(await supabase.from("tasks").update(patch).eq("id", t.id));

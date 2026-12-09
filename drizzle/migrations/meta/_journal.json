@@ -36,6 +36,55 @@
       "when": 1794610000000,
       "tag": "0004_ai_quick_add_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796682932082,
+      "tag": "0005_ai_quick_add_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796696243006,
+      "tag": "0006_shared_study_spaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796696243007,
+      "tag": "0007_private_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796696250000,
+      "tag": "0008_atomic_recurrence",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796696260000,
+      "tag": "0009_browser_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796696270000,
+      "tag": "0010_private_library_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796696280000,
+      "tag": "0011_browser_push_subscription_retry",
+      "breakpoints": true
     }
   ]
 }

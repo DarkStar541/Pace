@@ -1,6 +1,7 @@
+import { LibraryEntries } from "@/components/library-entries";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Archive, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Archive, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Course — Pace" }, { name: "description", content: "Course details, assignments, exams and notes." }, { property: "og:title", content: "Course — Pace" }, { property: "og:description", content: "Course details, assignments, exams and notes." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: CoursePage,
 });
@@ -80,6 +82,12 @@ function CoursePage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {mine.length > 0 && <Section title="Course progress">
+            <div className="space-y-2 px-3 pb-2">
+              <p className="text-sm text-muted-foreground">{done.length} of {mine.length} tasks completed</p>
+              <progress aria-label="Course tasks completed" value={done.length} max={mine.length} className="block h-2 w-full accent-primary" />
+            </div>
+          </Section>}
           <Section title="Upcoming exams" action={<Button size="sm" variant="ghost" onClick={() => setTaskOpen("exam")}><Plus className="size-4" /> Exam</Button>}>
             {exams.length ? exams.map((t) => <TaskRow key={t.id} task={t} course={course} onOpen={setEditing} compact timeZone={profile?.timezone} />) : <p className="px-3 py-2 text-sm text-muted-foreground">No exams scheduled.</p>}
           </Section>
@@ -107,7 +115,7 @@ function CoursePage() {
             </div>
           </Section>
           <Section title="Resources">
-            <p className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground"><FileUp className="size-4" /> File uploads open with the Knowledge Library (Stage 4).</p>
+            <LibraryEntries courseId={course.id} />
           </Section>
         </div>
       </div>

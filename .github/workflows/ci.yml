@@ -17,6 +17,20 @@ jobs:
     name: Tests, lint, and production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pace_roadmap_test
+          POSTGRES_USER: pace_test
+          POSTGRES_PASSWORD: pace-test-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U pace_test -d pace_roadmap_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -40,7 +54,10 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/ai-quick-add/index.ts
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/ai-quick-add/index.ts supabase/functions/send-deadline-push/index.ts supabase/functions/canvas-preview/index.ts supabase/functions/cloud-quick-add/index.ts
+
+      - name: Type-check app
+        run: bunx tsc --noEmit
 
       - name: Run unit tests
         run: npm test
@@ -50,3 +67,12 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Verify database permissions, recurrence, and Canvas import
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
+          PGDATABASE: pace_roadmap_test
+          PGUSER: pace_test
+          PGPASSWORD: pace-test-only
+        run: bash scripts/test-roadmap-policies.sh

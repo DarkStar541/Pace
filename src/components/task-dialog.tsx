@@ -22,7 +22,7 @@ export type TaskDialogProps = {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   task?: Task | null | undefined;
-  defaults?: undefined | Partial<Pick<Task, "course_id" | "project_id" | "planned_date" | "task_type">>;
+  defaults?: undefined | Partial<Pick<Task, "title" | "due_at" | "course_id" | "project_id" | "planned_date" | "task_type">>;
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ");
@@ -39,13 +39,16 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
   const skip = useSkipOccurrence();
   const qc = useQueryClient();
 
-  const blank = () => ({
-    title: "", description: "", course_id: defaults?.course_id ?? "", project_id: defaults?.project_id ?? "", milestone_id: "",
+  const blank = () => {
+    const due = defaults?.due_at ? dateTimeInputInTimeZone(defaults.due_at, profile?.timezone) : null;
+    return {
+    title: defaults?.title ?? "", description: "", course_id: defaults?.course_id ?? "", project_id: defaults?.project_id ?? "", milestone_id: "",
     task_type: defaults?.task_type ?? "assignment", status: "todo", priority: profile?.default_priority ?? "medium",
-    due_date: "", due_time: "23:59", planned_date: defaults?.planned_date ?? "",
+    due_date: due?.date ?? "", due_time: due?.time ?? "23:59", planned_date: defaults?.planned_date ?? "",
     estimated_minutes: String(profile?.default_duration_minutes ?? 60), tags: "",
     recurrence: "none", recurrence_interval: "1", recurrence_days: [] as number[], recurrence_end: "", separate_end: false,
-  });
+    };
+  };
   const [f, setF] = useState(blank);
   const [subs, setSubs] = useState<{ id?: string; title: string; done: boolean }[]>([]);
   const [newSub, setNewSub] = useState("");

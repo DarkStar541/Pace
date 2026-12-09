@@ -20,6 +20,7 @@ import { dateKeyInTimeZone, dateTimeInTimeZoneToIso, parsePlanned } from "@/lib/
 import { QueryState } from "@/components/query-state";
 
 export const Route = createFileRoute("/_authenticated/projects")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Projects — Pace" }, { name: "description", content: "Break big work into milestones and tasks." }, { property: "og:title", content: "Projects — Pace" }, { property: "og:description", content: "Break big work into milestones and tasks." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ProjectsPage,
 });
@@ -113,7 +114,7 @@ function ProjectsPage() {
   );
 }
 
-function ProjectDetail({ project, tasks, courses, timeZone }: { project: Project; tasks: Task[]; courses: Map<string, import("@/lib/db").Course>; timeZone?: string }) {
+function ProjectDetail({ project, tasks, courses, timeZone }: { project: Project; tasks: Task[]; courses: Map<string, import("@/lib/db").Course>; timeZone?: string | undefined }) {
   const { data: milestones = [] } = useMilestones();
   const { data: profile } = useProfile();
   const saveM = useSave("milestones");

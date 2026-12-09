@@ -10,14 +10,14 @@ function series(start: T): T[];
 function series(start: T | T[]): T[] {
   const initial = Array.isArray(start) ? start : [start];
   const all: T[] = [...initial];
-  let cur = initial[0];
+  let cur = initial[0]!;
   // Unbounded sample series are intentionally kept short; bounded series run
   // until their saved deadline or repeat-until date.
   const limit = cur.recurrence_end || cur.due_at ? 100 : 3;
   for (let i = 0; i < limit; i++) {
     const p = nextInstanceDates(cur, new Date(`${cur.planned_date}T00:00:00`));
     if (!p) break;
-    cur = { ...cur, id: `${cur.id}-${i}`, recurrence_parent_id: initial[0].id, ...p };
+    cur = { ...cur, id: `${cur.id}-${i}`, recurrence_parent_id: initial[0]!.id, ...p };
     all.push(cur);
   }
   return all;

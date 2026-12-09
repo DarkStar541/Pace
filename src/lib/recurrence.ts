@@ -73,6 +73,7 @@ export function nextOccurrenceDate(rule: RecurrenceRule, from: Date): Date | nul
     default:
       return null;
   }
+  if (!next) return null;
   if (rule.recurrence_end && toDateKey(next) > rule.recurrence_end) return null;
   return next;
 }

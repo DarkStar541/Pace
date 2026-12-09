@@ -12,7 +12,7 @@ import { TaskRow, PRIORITY_CLASS } from "@/components/task-row";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-type ViewProps = { tasks: Task[]; courses: Map<string, Course>; onOpen: (t: Task) => void; timeZone?: string };
+type ViewProps = { tasks: Task[]; courses: Map<string, Course>; onOpen: (t: Task) => void; timeZone?: string | undefined };
 
 function useMove() {
   const qc = useQueryClient();
@@ -49,7 +49,7 @@ export function ListView({ tasks, courses, onOpen, timeZone }: ViewProps) {
     if (g["No deadline"].length) out.push(["No deadline", g["No deadline"]]);
     if (g.Done.length) out.push(["Done", g.Done]);
     return out;
-  }, [tasks]);
+  }, [tasks, timeZone]);
 
   if (!tasks.length) return <Empty />;
   return (

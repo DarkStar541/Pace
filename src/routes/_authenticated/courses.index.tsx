@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { QueryState } from "@/components/query-state";
 
 export const Route = createFileRoute("/_authenticated/courses/")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Courses — Pace" }, { name: "description", content: "Manage your classes, schedules and teachers." }, { property: "og:title", content: "Courses — Pace" }, { property: "og:description", content: "Manage your classes, schedules and teachers." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: CoursesPage,
 });

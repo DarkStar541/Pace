@@ -36,6 +36,7 @@ export function resumeClock<T extends FocusClock>(clock: T, now = Date.now()): T
 
 export type FocusSessionKind = "focus" | "short_break" | "long_break";
 export type FocusTimerState = FocusClock & {
+  sessionId?: string;
   taskId: string | null;
   kind: FocusSessionKind;
 };

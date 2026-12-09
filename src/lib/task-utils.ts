@@ -17,7 +17,7 @@ export const isDone = (t: TaskLike) => t.status === "done";
 /** Planned dates are calendar days (no time). Parse as local date. */
 export function parsePlanned(d: string | null): Date | null {
   if (!d) return null;
-  const [y = 1970, m = 1, day = 1] = d.split("-").map(Number);
+  const [y = 1970, m = 1, day = 1] = d.split("-").map(Number) as [number, number, number];
   return new Date(y, m - 1, day);
 }
 
@@ -53,7 +53,7 @@ export function dateTimeInputInTimeZone(iso: string, timeZone?: string | null) {
 /** Interpret a date/time input as wall-clock time in the saved IANA time zone. */
 export function dateTimeInTimeZoneToIso(dateKey: string, time: string, timeZone?: string | null): string {
   if (!timeZone) return new Date(`${dateKey}T${time || "23:59"}`).toISOString();
-  const [year, month, day] = dateKey.split("-").map(Number);
+  const [year, month, day] = dateKey.split("-").map(Number) as [number, number, number];
   const [hour, minute] = (time || "23:59").split(":").map(Number);
   const target = Date.UTC(year, month - 1, day, hour, minute);
   let candidate = target;
@@ -178,7 +178,7 @@ export function isUpcoming(t: TaskLike, days = 7, now = new Date(), timeZone?: s
   if (isDone(t) || !t.due_at) return false;
   const due = new Date(t.due_at);
   const todayKey = dateKeyInTimeZone(now, timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number);
+  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
   const calendarToday = new Date(year, month - 1, day);
   const endDate = toDateKey(addDays(calendarToday, days + 1));
   const endBoundary = dateTimeInTimeZoneToIso(endDate, "00:00", timeZone);
@@ -194,12 +194,18 @@ export function workDay(t: TaskLike, timeZone?: string | null): Date | null {
 export function weeklyWorkload(tasks: TaskLike[], now = new Date(), weekStartsOn: 0 | 1 = 1, fallbackMinutes = 60, timeZone?: string | null) {
   const calendarToday = parsePlanned(dateKeyInTimeZone(now, timeZone)) ?? now;
   const start = startOfWeek(calendarToday, { weekStartsOn });
-  return Array.from({ length: 7 }, (_, i) => {
+  const days = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(start, i);
-    const key = toDateKey(day);
-    const minutes = tasks.filter((t) => !isDone(t)).filter((t) => { const w = workDay(t, timeZone); return w && toDateKey(w) === key; }).reduce((sum, t) => sum + (t.estimated_minutes ?? fallbackMinutes), 0);
-    return { day, key, minutes };
+    return { day, key: toDateKey(day), minutes: 0 };
   });
+  const index = new Map(days.map((day) => [day.key, day]));
+  for (const task of tasks) {
+    if (isDone(task)) continue;
+    const scheduled = workDay(task, timeZone);
+    const entry = scheduled ? index.get(toDateKey(scheduled)) : undefined;
+    if (entry) entry.minutes += task.estimated_minutes ?? fallbackMinutes;
+  }
+  return days;
 }
 export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export const STATUSES = ["todo", "in_progress", "done"] as const;
@@ -216,4 +222,20 @@ export function nextOccurrence(recurrence: string, date: Date): Date | null {
     case "monthly": { const d = new Date(date); d.setMonth(d.getMonth() + 1); return d; }
     default: return null;
   }
+}
+
+export type TaskCommand = { action: "edit" | "delete" | "complete"; title: string };
+
+export function readTaskCommand(text: string): TaskCommand | null {
+  if (/[\r\n;]/.test(text.trim())) return null;
+  const query = text.trim();
+  const edit = query.match(/^(edit|delete)\s+(.+)$/i);
+  const done = edit ? null : query.match(/^mark\s+(.+?)\s+(?:as\s+)?(?:complete|done)$/i);
+  const title = (edit?.[2] ?? done?.[1] ?? "")
+    .trim()
+    .replace(/^[“"']|[”"']$/g, "")
+    .trim();
+  if (!title) return null;
+  const action = edit?.[1]?.toLowerCase() === "edit" ? "edit" : edit ? "delete" : "complete";
+  return { action, title };
 }
