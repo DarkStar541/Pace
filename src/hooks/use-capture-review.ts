@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { saveTaskDrafts, useCourses, useProfile } from "@/lib/db";
+import { cloudTaskDrafts, saveTaskDrafts, useCourses, useProfile } from "@/lib/db";
 import type { CaptureDraft } from "@/lib/quick-capture";
+import { dateKeyInTimeZone } from "@/lib/task-utils";
+
+type DraftingMode = "browser" | "on-device" | "cloud";
 
 type ReviewDraft = CaptureDraft & { id: string };
 
@@ -20,7 +23,7 @@ export function useCaptureReview() {
     estimatedMinutes: profile.data?.default_duration_minutes ?? 60,
   };
 
-  async function prepare(text: string, model = false) {
+  async function prepare(text: string, mode: DraftingMode = "browser") {
     if (!text.trim() || gate.current) return;
     gate.current = true;
     setWorking("parsing");
@@ -30,15 +33,24 @@ export function useCaptureReview() {
       const active = courses.data ?? [];
       const local = buildCaptureDrafts(text, active, timeZone, new Date(), defaults);
       let result = local;
-      if (model) {
+      if (mode !== "browser") {
         try {
-          const { draftOnDevice } = await import("@/lib/on-device-capture");
-          result = await draftOnDevice(text, active, timeZone, defaults);
+          const model = await import("@/lib/on-device-capture");
+          if (mode === "cloud") {
+            const output = await cloudTaskDrafts(text, dateKeyInTimeZone(new Date(), timeZone));
+            result = model.validateModelDrafts(JSON.stringify(output), active).map((draft) => ({
+              ...draft,
+              estimatedMinutes: draft.estimatedMinutes ?? defaults.estimatedMinutes,
+            }));
+          } else {
+            result = await model.draftOnDevice(text, active, timeZone, defaults);
+          }
           if (result.length < local.length) throw new Error("Incomplete draft.");
         } catch {
           result = local;
+          const label = mode === "cloud" ? "Cloud AI" : "On-device AI";
           setNotice(
-            "On-device AI couldn’t prepare the batch. Review the browser’s standard drafts below.",
+            `${label} couldn’t prepare the batch. Review the browser’s standard drafts below.`,
           );
         }
       }

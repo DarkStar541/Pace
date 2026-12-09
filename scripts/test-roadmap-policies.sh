@@ -28,6 +28,9 @@ INSERT INTO auth.users VALUES
  ('00000000-0000-0000-0000-000000000101','owner@example.invalid',NULL),
  ('00000000-0000-0000-0000-000000000102','guest@example.invalid',NULL),
  ('00000000-0000-0000-0000-000000000103','outsider@example.invalid',NULL);
+INSERT INTO auth.users
+  SELECT ('00000000-0000-0000-0000-000000000' || n)::uuid, 'fixture-' || n || '@example.invalid', NULL
+  FROM generate_series(104,107) n;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
 SELECT public.pace_create_space('Biology') AS space \gset
@@ -138,6 +141,20 @@ BEGIN
     RAISE EXCEPTION 'Authenticated user can manipulate the Canvas quota';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
+DO $$ BEGIN
+  BEGIN
+    PERFORM encrypted_token FROM public.canvas_connections;
+    RAISE EXCEPTION 'Authenticated user can read Canvas credentials';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.pace_claim_canvas_refresh('https://school.instructure.com');
+    RAISE EXCEPTION 'Authenticated user can claim a Canvas refresh';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.pace_consume_cloud_quick_add_quota(auth.uid());
+    RAISE EXCEPTION 'Authenticated user can manipulate the cloud AI quota';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
 RESET ROLE;
 SET ROLE anon;
 DO $$ BEGIN
@@ -148,6 +165,54 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET ROLE service_role;
+INSERT INTO public.canvas_connections (user_id,origin,encrypted_token,snapshot,fetched_at,next_refresh_at)
+ VALUES
+ ('00000000-0000-0000-0000-000000000101','https://school.instructure.com','sealed-1','{}',now()-interval '7 hours',now()-interval '1 hour'),
+ ('00000000-0000-0000-0000-000000000102','https://school.instructure.com','sealed-2','{}',now(),now()+interval '6 hours'),
+ ('00000000-0000-0000-0000-000000000103','https://other.instructure.com','sealed-3','{}',now()-interval '8 hours',now()-interval '2 hours');
+DO $$ DECLARE target uuid; lease uuid; BEGIN
+  SELECT user_id,lease_id INTO STRICT target,lease FROM public.pace_claim_canvas_refresh('https://school.instructure.com');
+  IF target <> '00000000-0000-0000-0000-000000000101' OR lease IS NULL THEN
+    RAISE EXCEPTION 'Wrong Canvas connection claimed';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.pace_claim_canvas_refresh('https://school.instructure.com')) THEN
+    RAISE EXCEPTION 'Canvas connection claimed twice';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.pace_claim_canvas_refresh('https://school.instructure.com','00000000-0000-0000-0000-000000000102')) THEN
+    RAISE EXCEPTION 'Canvas manual refresh ignored its cooldown';
+  END IF;
+  DELETE FROM public.canvas_connections WHERE user_id = target;
+  UPDATE public.canvas_connections SET snapshot = '{"stale":true}' WHERE user_id = target AND lease_id = lease;
+  IF FOUND THEN RAISE EXCEPTION 'A detached Canvas lease wrote after disconnect'; END IF;
+END $$;
+DO $$ DECLARE n integer; user_num integer; BEGIN
+  FOR n IN 1..10 LOOP
+    IF NOT public.pace_consume_cloud_quick_add_quota('00000000-0000-0000-0000-000000000101') THEN
+      RAISE EXCEPTION 'Cloud AI quota rejected an in-limit request';
+    END IF;
+  END LOOP;
+  IF public.pace_consume_cloud_quick_add_quota('00000000-0000-0000-0000-000000000101') THEN
+    RAISE EXCEPTION 'Cloud AI quota failed to enforce the user cap';
+  END IF;
+  IF NOT public.pace_consume_cloud_quick_add_quota('00000000-0000-0000-0000-000000000102') THEN
+    RAISE EXCEPTION 'Cloud AI quota locked out a second user';
+  END IF;
+  FOR n IN 1..9 LOOP
+    IF NOT public.pace_consume_cloud_quick_add_quota('00000000-0000-0000-0000-000000000102') THEN
+      RAISE EXCEPTION 'Cloud AI quota blocked an in-limit request';
+    END IF;
+  END LOOP;
+  FOR user_num IN 103..106 LOOP
+    FOR n IN 1..10 LOOP
+      IF NOT public.pace_consume_cloud_quick_add_quota(('00000000-0000-0000-0000-000000000' || user_num)::uuid) THEN
+        RAISE EXCEPTION 'Cloud AI workspace allowance was exhausted too early';
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF public.pace_consume_cloud_quick_add_quota('00000000-0000-0000-0000-000000000107') THEN
+    RAISE EXCEPTION 'Cloud AI workspace cap accepted the sixty-first request';
+  END IF;
+END $$;
 DO $$ DECLARE n integer; BEGIN
   FOR n IN 1..12 LOOP
     IF NOT public.pace_consume_canvas_quota('00000000-0000-0000-0000-000000000101') THEN
@@ -161,4 +226,4 @@ DO $$ DECLARE n integer; BEGIN
   IF (SELECT count(*) FROM public.pace_claim_deadline_push('2026-12-08T09:00Z')) <> 0 THEN RAISE EXCEPTION 'Reminder was claimed twice'; END IF;
 END $$;
 SQL
-echo 'RLS, single-use invites, recurrence, push claims, and Canvas import checks passed.'
+echo 'RLS, single-use invites, recurrence, push claims, Canvas refresh, and Cloud Quick Add quota checks passed.'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readTaskCommand } from "@/lib/task-utils";
-import { validateOnDeviceDrafts } from "@/lib/on-device-capture";
+import { validateModelDrafts } from "@/lib/on-device-capture";
 
 const courses = [{ id: "calculus", name: "Calculus", code: "MATH", aliases: [], archived: false }];
 const row = {
@@ -21,12 +21,12 @@ const row = {
 
 describe("on-device Quick Add", () => {
   it("maps model course aliases exclusively against the current active courses", () => {
-    expect(validateOnDeviceDrafts(JSON.stringify([row]), courses)[0]).toMatchObject({
+    expect(validateModelDrafts(JSON.stringify([row]), courses)[0]).toMatchObject({
       courseId: "calculus",
       courseUnresolved: false,
     });
     expect(
-      validateOnDeviceDrafts(
+      validateModelDrafts(
         JSON.stringify([{ ...row, course: "Other school course" }]),
         courses,
       )[0],
@@ -40,7 +40,7 @@ describe("on-device Quick Add", () => {
       { recurrenceDays: [7] },
     ]) {
       expect(() =>
-        validateOnDeviceDrafts(JSON.stringify([{ ...row, ...invalid }]), courses),
+        validateModelDrafts(JSON.stringify([{ ...row, ...invalid }]), courses),
       ).toThrow();
     }
   });

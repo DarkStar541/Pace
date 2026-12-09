@@ -75,7 +75,7 @@ const modelDrafts = z
   .min(1)
   .max(20);
 
-export function validateOnDeviceDrafts(output: string, courses: CaptureCourse[]): CaptureDraft[] {
+export function validateModelDrafts(output: string, courses: CaptureCourse[]): CaptureDraft[] {
   const json = output
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -125,7 +125,7 @@ Use the supplied date for relative dates. Use YYYY-MM-DD and HH:mm. Leave unclea
       { signal },
     );
     if (output.length > 50000) throw new Error("Too many task details.");
-    return validateOnDeviceDrafts(output, active);
+    return validateModelDrafts(output, active);
   } finally {
     session.destroy();
   }

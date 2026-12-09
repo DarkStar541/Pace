@@ -1,13 +1,12 @@
 import { type FormEvent, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { FunctionsHttpError } from "@supabase/supabase-js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { importCanvasCourse, useCourses, useProfile } from "@/lib/db";
+import { importCanvasCourse, requestCanvas, useCourses, useProfile } from "@/lib/db";
 import type {
   CanvasAssignment,
   CanvasCourse,
 } from "../../supabase/functions/canvas-preview/canvas";
+import type { CanvasConnection } from "../../supabase/functions/canvas-preview/snapshot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -15,20 +14,8 @@ type PreviewBase = { source: string; truncated: boolean };
 type CourseList = PreviewBase & { courses: CanvasCourse[] };
 type AssignmentList = PreviewBase & { assignments: CanvasAssignment[] };
 
-async function requestCanvas<T>(token: string, courseId?: string) {
-  const { data, error } = await supabase.functions.invoke<T>("canvas-preview", {
-    body: { token, courseId },
-  });
-  if (!error && data) return data;
-  if (error instanceof FunctionsHttpError) {
-    const body = await (error.context as Response).json().catch(() => null);
-    if (typeof body?.error === "string") throw new Error(body.error);
-    if ((error.context as Response).status === 404) {
-      throw new Error("Ask your Pace admin to deploy the Canvas preview function.");
-    }
-  }
-  throw new Error("Couldn’t load Canvas. Try again.");
-}
+type ConnectionResponse = { connection: CanvasConnection | null };
+const connectionKey = ["canvas-connection"];
 
 export function CanvasImport() {
   const cache = useQueryClient();
@@ -36,15 +23,28 @@ export function CanvasImport() {
   const { data: profile } = useProfile();
   const token = useRef("");
   const busy = useRef(false);
-  const [loading, setLoading] = useState<"courses" | "assignments" | "saving" | null>(null);
-  const [catalog, setCatalog] = useState<CourseList | null>(null);
+  const [loading, setLoading] = useState<
+    "courses" | "assignments" | "saving" | "refresh" | "disconnect" | null
+  >(null);
+  const [sessionCatalog, setSessionCatalog] = useState<CourseList | null>(null);
+  const [autoFetch, setAutoFetch] = useState(true);
+  const connectionQuery = useQuery({
+    queryKey: connectionKey,
+    queryFn: () => requestCanvas<ConnectionResponse>({ action: "status" }),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
   const [courseId, setCourseId] = useState("");
   const [existing, setExisting] = useState("");
   const [preview, setPreview] = useState<AssignmentList | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
 
-  const course = catalog?.courses.find((entry) => entry.id === courseId);
+  const connection = sessionCatalog ? null : connectionQuery.data?.connection;
+  const catalog = sessionCatalog ?? connection?.snapshot;
+  const picked = courseId || (catalog?.courses.length === 1 ? catalog.courses[0]!.id : "");
+  const course = catalog?.courses.find((entry) => entry.id === picked);
   const ref = catalog && course ? `${catalog.source}:course:${course.id}` : "";
   const linkedCourse = paceCourses.find((entry) => entry.canvas_ref === ref);
   const known = paceCourses.filter((entry) => !entry.canvas_ref && !entry.archived);
@@ -61,11 +61,29 @@ export function CanvasImport() {
     setMessage("");
   }
 
-  function disconnect() {
-    token.current = "";
-    setCatalog(null);
-    setCourseId("");
-    clearPreview();
+  async function changeConnection(action: "refresh" | "disconnect") {
+    if (busy.current) return;
+    busy.current = true;
+    setLoading(action);
+    setMessage("");
+    try {
+      if (connection) {
+        const updated = await requestCanvas<ConnectionResponse>({ action });
+        await cache.cancelQueries({ queryKey: connectionKey });
+        cache.setQueryData(connectionKey, updated);
+      }
+      if (action === "disconnect") {
+        token.current = "";
+        setSessionCatalog(null);
+        setCourseId("");
+      }
+      clearPreview();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Couldn’t update the Canvas connection.");
+    } finally {
+      setLoading(null);
+      busy.current = false;
+    }
   }
 
   async function loadCourses(event: FormEvent<HTMLFormElement>) {
@@ -79,10 +97,16 @@ export function CanvasImport() {
     setLoading("courses");
     setMessage("");
     try {
-      const list = await requestCanvas<CourseList>(value);
-      token.current = value;
-      setCatalog(list);
-      setCourseId(list.courses.length === 1 ? list.courses[0]!.id : "");
+      if (autoFetch && !connectionQuery.error) {
+        const saved = await requestCanvas<ConnectionResponse>({ action: "connect", token: value });
+        await cache.cancelQueries({ queryKey: connectionKey });
+        cache.setQueryData(connectionKey, saved);
+      } else {
+        const list = await requestCanvas<CourseList>({ token: value });
+        token.current = value;
+        setSessionCatalog(list);
+      }
+      setCourseId("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Couldn’t load courses.");
     } finally {
@@ -97,7 +121,14 @@ export function CanvasImport() {
     setLoading("assignments");
     clearPreview();
     try {
-      const list = await requestCanvas<AssignmentList>(token.current, course.id);
+      const syncedCourse = connection?.snapshot.courses.find((entry) => entry.id === course.id);
+      const list = syncedCourse
+        ? {
+            source: catalog.source,
+            truncated: syncedCourse.assignmentsTruncated,
+            assignments: syncedCourse.assignments,
+          }
+        : await requestCanvas<AssignmentList>({ token: token.current, courseId: course.id });
       if (catalog.source !== list.source)
         throw new Error("The school’s Canvas address changed. Disconnect and reconnect.");
       setPreview(list);
@@ -153,15 +184,51 @@ export function CanvasImport() {
       {catalog ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              Connected to {catalog.source} for this visit.
-            </p>
-            <Button variant="outline" size="sm" onClick={disconnect} disabled={loading !== null}>
-              Disconnect
-            </Button>
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <p>
+                {connection
+                  ? `Last fetched ${dateFormat.format(new Date(connection.fetchedAt))}`
+                  : `Connected to ${catalog.source} for this visit.`}
+              </p>
+              {connection?.state === "connected" && <p>Automatic refresh about every six hours.</p>}
+              {connection?.state === "retrying" && (
+                <p role="status">
+                  Canvas couldn’t refresh. Pace will retry. Your last preview is still available.
+                </p>
+              )}
+              {connection?.state === "reconnect" && (
+                <p role="status">
+                  Disconnect and reconnect with a new Canvas token to resume refresh.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {connection && connection.state !== "reconnect" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void changeConnection("refresh")}
+                  disabled={loading !== null}
+                >
+                  {loading === "refresh" ? "Refreshing…" : "Refresh now"}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void changeConnection("disconnect")}
+                disabled={loading !== null}
+              >
+                Disconnect
+              </Button>
+            </div>
           </div>
           {catalog.truncated && (
-            <p className="text-sm">Canvas returned more courses than can fit in this preview.</p>
+            <p className="text-sm">
+              {connection
+                ? "Automatic refresh shows up to 12 active courses."
+                : "Canvas returned more courses than can fit in this preview."}
+            </p>
           )}
           {catalog.courses.length === 0 ? (
             <p className="text-sm">Canvas returned no active student courses for this account.</p>
@@ -171,7 +238,7 @@ export function CanvasImport() {
                 Canvas course
                 <select
                   className="h-10 min-w-0 rounded-md border border-input bg-background px-3"
-                  value={courseId}
+                  value={picked}
                   disabled={loading !== null}
                   onChange={(event) => {
                     setCourseId(event.target.value);
@@ -290,12 +357,31 @@ export function CanvasImport() {
             </form>
           )}
         </>
+      ) : connectionQuery.isLoading ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Checking Canvas connection…
+        </p>
       ) : (
         <form className="space-y-3" onSubmit={(event) => void loadCourses(event)}>
           <p className="text-sm text-muted-foreground">
-            Use a school-approved Canvas access token. Pace keeps it in this page’s memory until you
-            disconnect or leave.
+            Use a school-approved Canvas access token. For automatic refresh, Pace stores the token
+            encrypted until you disconnect.
           </p>
+          {connectionQuery.error && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Automatic refresh is currently unavailable. You can still preview for this visit.
+            </p>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={autoFetch && !connectionQuery.error}
+              disabled={loading !== null || !!connectionQuery.error}
+              onChange={(event) => setAutoFetch(event.target.checked)}
+            />
+            Fetch automatically every six hours
+          </label>
           <label className="grid gap-1 text-sm">
             Canvas access token
             <Input
@@ -308,7 +394,11 @@ export function CanvasImport() {
             />
           </label>
           <Button type="submit" disabled={loading !== null}>
-            {loading === "courses" ? "Loading…" : "Load courses"}
+            {loading === "courses"
+              ? "Loading…"
+              : autoFetch && !connectionQuery.error
+                ? "Connect and fetch"
+                : "Load courses"}
           </Button>
         </form>
       )}

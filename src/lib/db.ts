@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
@@ -142,6 +143,34 @@ export function useSave(table: TableName) {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
+export const cloudQuickAddQuery = queryOptions({
+  queryKey: ["cloud-quick-add"],
+  staleTime: STALE,
+  retry: false,
+  queryFn: async () => {
+    const { data } = await supabase.functions.invoke<{ available: boolean }>("cloud-quick-add", { body: { action: "status" } });
+    return data?.available === true;
+  },
+});
+
+export async function cloudTaskDrafts(text: string, today: string) {
+  const { data, error } = await supabase.functions.invoke<{ drafts: unknown[] }>("cloud-quick-add", { body: { text, today } });
+  if (error || !Array.isArray(data?.drafts)) throw new Error("Cloud AI is unavailable.");
+  return data.drafts;
+}
+
+export async function requestCanvas<T>(body: { action?: string; token?: string; courseId?: string }) {
+  const { data, error } = await supabase.functions.invoke<T>("canvas-preview", { body });
+  if (!error && data) return data;
+  if (error instanceof FunctionsHttpError) {
+    const response = error.context as Response;
+    const payload = await response.json().catch(() => null);
+    if (typeof payload?.error === "string") throw new Error(payload.error);
+    if (response.status === 404) throw new Error("Ask your Pace admin to deploy the Canvas preview function.");
+  }
+  throw new Error("Couldn’t load Canvas. Try again.");
+}
+
 export async function importCanvasCourse(args: Database["public"]["Functions"]["pace_import_canvas_course"]["Args"]) {
   const result = await supabase.rpc("pace_import_canvas_course", args);
   if (result.error?.code === "PGRST202") throw new Error("Ask your Pace admin to apply the Canvas migration.");

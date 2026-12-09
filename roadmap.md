@@ -105,7 +105,7 @@ Status key:
 - [x] Clarify during signup that each account gets its own private workspace
 - [~] Review existing RLS: profiles are scoped by auth.uid() = id; courses, projects, milestones, tasks, subtasks and focus_sessions are scoped by auth.uid() = user_id. Separate-account browser verification remains open
 - [~] Supabase browser client uses the publishable key, not a service-role key; complete repository/deployment secret audit remains open
-- [x] Quick Add drafts stay in the browser and users confirm before inserting tasks through the signed-in workspace.
+- [x] Quick Add uses browser drafting by default. Opt-in cloud requests send capture text and its relative-date reference. Users confirm before saving tasks.
 - [~] Canvas preview requires a signed-in Pace account and has read-only outbound requests, a per-user rate limit, and a review step before import.
 - [~] Review auth flows: persisted-session redirects and automatic refresh are configured; sign-out now checks Supabase errors before clearing local cache and redirecting. OAuth redirect and password-recovery behavior still need browser verification
 - [~] Signup creates a separate private workspace and explains account-level privacy; beta remains open-signup for the shared-friend test. Verify with two separate synthetic accounts
@@ -113,8 +113,9 @@ Status key:
 ## 6. AI Quick Add and integrations
 - [x] Draft and review single or multiple tasks from Dashboard Quick Add and Capture Inbox. Support course matching, work and due dates, estimates, task types, priority and recurring schedules.
 - [x] Offer on-device AI when the browser's model is available, with standard browser drafting on other devices. Route existing-task commands to an explicit review or selection.
+- [~] Offer opt-in Lovable cloud drafting with per-account and workspace caps. Deploy and verify the gateway in the Lovable preview.
 - [x] Keep Quick Add first and full-width on the Dashboard.
-- [~] Canvas course and unsubmitted-assignment import with explicit selection, course linking and duplicate protection. Deploy the edge function and migration, then verify using a school-approved token.
+- [~] Canvas course and unsubmitted-assignment import with token encryption, scheduled refresh, explicit selection, course linking and duplicate protection. Deploy the edge function and migration, then verify using a school-approved token.
 - [ ] Evaluate institution-approved Canvas OAuth and update sync if there is demand.
 
 ## 7. Mobile app experience (PWA)

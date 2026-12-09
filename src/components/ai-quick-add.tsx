@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { WandSparkles } from "lucide-react";
 import { CaptureReview } from "@/components/capture-review";
 import { useCaptureReview } from "@/hooks/use-capture-review";
 import { QuickTaskActions } from "@/components/quick-task-actions";
 import type { OnDeviceAvailability } from "@/lib/on-device-capture";
+import { cloudQuickAddQuery } from "@/lib/db";
 import { readTaskCommand, type TaskCommand } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +14,7 @@ type OnDeviceCapture = typeof import("@/lib/on-device-capture");
 
 export function AiQuickAdd() {
   const review = useCaptureReview();
+  const cloud = useQuery(cloudQuickAddQuery);
   const [capture, setCapture] = useState("");
   const [availability, setAvailability] = useState<OnDeviceAvailability>("unavailable");
   const [downloading, setDownloading] = useState(false);
@@ -69,7 +72,13 @@ export function AiQuickAdd() {
     if (!capture.trim() || review.working) return;
     setAction(command);
     if (command) review.discard();
-    else void review.prepare(capture, useModel);
+    else void review.prepare(capture, useModel ? "on-device" : "browser");
+  }
+
+  function prepareInCloud() {
+    if (command || !capture.trim() || review.working) return;
+    setAction(null);
+    void review.prepare(capture, "cloud");
   }
 
   return (
@@ -128,6 +137,22 @@ export function AiQuickAdd() {
             {review.working === "parsing" ? "Preparing…" : command ? "Find task" : "Review drafts"}
           </Button>
         </div>
+        {cloud.data && !command && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={prepareInCloud}
+              disabled={!capture.trim() || review.working !== null || review.loadingContext}
+            >
+              Review with cloud AI
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Sends this text to Lovable’s AI gateway. Leave out private information.
+            </p>
+          </div>
+        )}
       </form>
       {modelMessage && (
         <p role="status" className="text-xs text-muted-foreground">
