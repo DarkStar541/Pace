@@ -19,12 +19,14 @@ function StudyTools() {
             Capture tasks, plan your work, and keep resources close.
           </p>
         </div>
-        <Link
-          to="/spaces"
-          className="text-sm font-medium text-primary underline underline-offset-4"
-        >
-          Study spaces
-        </Link>
+        <div className="flex flex-wrap gap-3 text-sm font-medium text-primary underline-offset-4">
+          <Link to="/canvas" className="underline">
+            Import from Canvas
+          </Link>
+          <Link to="/spaces" className="underline">
+            Study spaces
+          </Link>
+        </div>
       </header>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <CaptureInbox />

@@ -1,9 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { format } from "date-fns";
-import { useProfile, useTasks, useSave, type Task } from "@/lib/db";
+import { useProfile, useTasks, useSave } from "@/lib/db";
 import { projectRecurringOccurrences } from "@/lib/recurrence";
-import { dateKeyInTimeZone, weeklyWorkload } from "@/lib/task-utils";
-import { LazyTaskDialog } from "@/components/lazy-task-dialog";
+import { QuickTaskActions } from "@/components/quick-task-actions";
+import { dateKeyInTimeZone, weeklyWorkload, readTaskCommand, type TaskCommand } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/query-state";
@@ -16,8 +16,7 @@ export function StudyPlan() {
   const save = useSave("tasks");
   const [budget, setBudget] = useState("90");
   const [command, setCommand] = useState("");
-  const [requested, setRequested] = useState<{ action: "edit" | "delete"; title: string }>();
-  const [editing, setEditing] = useState<Task | null>(null);
+  const [requested, setRequested] = useState<TaskCommand | null>(null);
   const tasks = tasksQuery.data;
   const timeZone = profile?.timezone ?? "UTC";
   const today = dateKeyInTimeZone(new Date(), timeZone);
@@ -63,23 +62,9 @@ export function StudyPlan() {
     }
     return [...indexed.values()];
   }, [tasks, profile?.week_starts_on, fallback, timeZone]);
-  const matches = requested
-    ? (tasks ?? [])
-        .filter((task) => task.title.toLowerCase().includes(requested.title.toLowerCase()))
-        .slice(0, 8)
-    : [];
-
   function find(event: FormEvent) {
     event.preventDefault();
-    const match = command.trim().match(/^(edit|delete)\s+(.+)$/i);
-    if (!match?.[1] || !match[2]) {
-      setRequested(undefined);
-      return;
-    }
-    setRequested({
-      action: match[1].toLowerCase() as "edit" | "delete",
-      title: match[2].trim().replace(/^["']|["']$/g, ""),
-    });
+    setRequested(readTaskCommand(command));
   }
 
   if (tasksQuery.isLoading) return <QueryState loading loadingLabel="Finding work to plan…" />;
@@ -169,40 +154,7 @@ export function StudyPlan() {
           Find task
         </Button>
       </form>
-      {requested && (
-        <div className="space-y-2 text-sm">
-          {matches.length ? (
-            <>
-              <p>
-                Choose the task to {requested.action}. You can review it in the editor before making
-                changes.
-              </p>
-              {matches.map((task) => (
-                <Button
-                  key={task.id}
-                  size="sm"
-                  variant="outline"
-                  className="mr-2 max-w-full"
-                  onClick={() => setEditing(task)}
-                >
-                  <span className="truncate">{task.title}</span>
-                </Button>
-              ))}
-            </>
-          ) : (
-            <p className="text-muted-foreground">No tasks match that title.</p>
-          )}
-        </div>
-      )}
-      {editing && (
-        <LazyTaskDialog
-          task={editing}
-          open
-          onOpenChange={(open) => {
-            if (!open) setEditing(null);
-          }}
-        />
-      )}
+      {requested && <QuickTaskActions command={requested} />}
     </section>
   );
 }

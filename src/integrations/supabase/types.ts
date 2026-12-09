@@ -71,6 +71,7 @@ export type Database = {
       }
       courses: {
         Row: {
+          canvas_ref: string | null
           aliases: string[]
           archived: boolean
           code: string | null
@@ -89,6 +90,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          canvas_ref?: string | null
           aliases?: string[]
           archived?: boolean
           code?: string | null
@@ -106,6 +108,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          canvas_ref?: string | null
           aliases?: string[]
           archived?: boolean
           code?: string | null
@@ -368,6 +371,7 @@ export type Database = {
       }
       tasks: {
         Row: {
+          canvas_ref: string | null
           completed_at: string | null
           course_id: string | null
           created_at: string
@@ -393,6 +397,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          canvas_ref?: string | null
           completed_at?: string | null
           course_id?: string | null
           created_at?: string
@@ -417,6 +422,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          canvas_ref?: string | null
           completed_at?: string | null
           course_id?: string | null
           created_at?: string
@@ -469,6 +475,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pace_import_canvas_course: {
+        Args: { p_source: string; p_course: Json; p_assignments: Json; p_existing_course?: string }
+        Returns: number
+      }
       pace_set_task_completion: { Args: { p_task: string; p_done: boolean; p_has_next: boolean; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
       pace_skip_task_occurrence: { Args: { p_task: string; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
       pace_create_space: { Args: { p_title: string }; Returns: string }

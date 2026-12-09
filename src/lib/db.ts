@@ -142,6 +142,17 @@ export function useSave(table: TableName) {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
+export async function importCanvasCourse(args: Database["public"]["Functions"]["pace_import_canvas_course"]["Args"]) {
+  const result = await supabase.rpc("pace_import_canvas_course", args);
+  if (result.error?.code === "PGRST202") throw new Error("Ask your Pace admin to apply the Canvas migration.");
+  if (result.error?.code === "23505") throw new Error("This course was just linked. Refresh the preview before trying again.");
+  return unwrap(result);
+}
+
+export async function saveTaskDrafts(rows: TaskInsert[]) {
+  unwrap(await supabase.from("tasks").upsert(rows, { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }));
+}
+
 export function useRemove(table: TableName) {
   const qc = useQueryClient();
   const key = keyOf(table);
@@ -197,7 +208,7 @@ export function useToggleTask() {
           await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid).neq("status", "done").neq("id", t.id).limit(1),
         );
         if (existing.length) return;
-        const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, ...rest } = t;
+        const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, canvas_ref: _canvas, ...rest } = t;
         unwrap(await supabase.from("tasks").insert({ ...rest, status: "todo", ...patch, recurrence_parent_id: sid }));
       }
     },

@@ -105,20 +105,17 @@ Status key:
 - [x] Clarify during signup that each account gets its own private workspace
 - [~] Review existing RLS: profiles are scoped by auth.uid() = id; courses, projects, milestones, tasks, subtasks and focus_sessions are scoped by auth.uid() = user_id. Separate-account browser verification remains open
 - [~] Supabase browser client uses the publishable key, not a service-role key; complete repository/deployment secret audit remains open
-- [~] Add authenticated Gemini Edge Function with strict server-side output validation and course matching against only the signed-in user's RLS-scoped active courses; deploy and two-account test remain
-- [~] Add atomic database-backed limit of 10 AI parse requests per user per minute, request-size cap, provider timeout and safe error handling; apply migration and verify live endpoint behavior
-- [~] Dashboard AI proposal editor supports review/edit and explicit confirmation before task insert; verify clarification and failure-retry flows in browser
+- [x] Quick Add drafts stay in the browser and users confirm before inserting tasks through the signed-in workspace.
+- [~] Canvas preview requires a signed-in Pace account and has read-only outbound requests, a per-user rate limit, and a review step before import.
 - [~] Review auth flows: persisted-session redirects and automatic refresh are configured; sign-out now checks Supabase errors before clearing local cache and redirecting. OAuth redirect and password-recovery behavior still need browser verification
 - [~] Signup creates a separate private workspace and explains account-level privacy; beta remains open-signup for the shared-friend test. Verify with two separate synthetic accounts
 
 ## 6. AI Quick Add and integrations
-- [~] Implement Dashboard AI Quick Add proposal flow using an authenticated Edge Function and the user's active course list; migration, Gemini secret and function deployment are required before it runs
-- [~] Gemini parser proposes course, deadline, work date, task type, priority and estimate; exact course matching and strict response validation are implemented, browser accuracy testing remains
-- [~] Return a clarification when course matching is unknown/ambiguous and expose editable proposal fields; verify real examples in browser
-- [~] Add a compact Dashboard AI capture widget with one-step proposal and review; persistent cross-device Capture Inbox remains future work
-- ~~[x]~~ Pin AI Quick Add as the first, full-width Dashboard widget for all accounts; give it a restrained primary-accent surface and keep it present during customization
-- [ ] Evaluate integrations based on real student value; Canvas is the relevant LMS context (not Google Classroom)
-- [ ] Keep the architecture portable and avoid unnecessary vendor lock-in
+- [x] Draft and review single or multiple tasks from Dashboard Quick Add and Capture Inbox. Support course matching, work and due dates, estimates, task types, priority and recurring schedules.
+- [x] Offer on-device AI when the browser's model is available, with standard browser drafting on other devices. Route existing-task commands to an explicit review or selection.
+- [x] Keep Quick Add first and full-width on the Dashboard.
+- [~] Canvas course and unsubmitted-assignment import with explicit selection, course linking and duplicate protection. Deploy the edge function and migration, then verify using a school-approved token.
+- [ ] Evaluate institution-approved Canvas OAuth and update sync if there is demand.
 
 ## 7. Mobile app experience (PWA)
 - [~] Add a web app manifest, Pace app icon, standalone display metadata and mobile web-app tags
@@ -151,8 +148,8 @@ Status key:
 
 Keep the Settings page's **Coming next** section aligned with this roadmap. These are planned product milestones, not features that should be presented as already shipped.
 
-- [ ] **AI Quick Add & Capture Inbox** — Planned. Build fast natural-language task capture and an inbox for reviewing/confirming captured items. Use the saved course list to infer course, due date, assignment type and priority; ask for clarification when uncertain.
-- [ ] **Canvas LMS** — Stage 3. Explore a secure Canvas integration for useful course and assignment context. Keep permissions scoped, protect account data and avoid assuming every school enables the same Canvas capabilities.
+- [x] **AI Quick Add & Capture Inbox** — Draft multiple tasks, review changes, save batches and find tasks to edit, complete or delete.
+- [~] **Canvas LMS** — Review and import active courses and unsubmitted assignments. Live verification requires backend setup and school approval.
 - [ ] **Google Calendar** — Stage 3. Explore calendar connection and event/task visibility, with clear user consent, conflict handling and control over what Pace reads or writes.
 - [ ] **AI Hub & Knowledge Library** — Stage 4. Plan a centralized AI workspace and knowledge library that can organize useful school context and support future AI workflows without compromising privacy or making the app unnecessarily complex.
 
@@ -165,7 +162,7 @@ Stage 2 implementation is substantially complete, but **Stage 2 is not closed**:
 
 Recent code work on `design/neutral-apple-inspired`: responsive app-shell breakpoint switches to bottom navigation below a 1100px CSS viewport; Focus timer preserves focus/short-break/long-break kind and associates tasks only with focus sessions; Insights now computes planned-work totals and aggregates focus minutes once by profile-timezone date; regression tests cover Focus metadata and timezone-aware Insights aggregation.
 
-Stage 3 preparation: secure AI Quick Add & Capture Inbox architecture is documented in `docs/stage-3-ai-quick-add-architecture.md`. Before implementation, confirm supported server-side execution and secret configuration. The model must propose structured task data only; it must not write tasks. Require user confirmation before task creation. Canvas LMS and Google Calendar remain later Stage 3 integration investigations; AI Hub & Knowledge Library remains Stage 4.
+See [Canvas import and Quick Add setup](docs/canvas-and-quick-add.md) for deployment, token requirements and supported task capture. Google Calendar remains a later integration investigation.
 
 The `main` branch remains untouched. Do not merge without explicit approval.
 

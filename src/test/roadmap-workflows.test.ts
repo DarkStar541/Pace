@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Course, Task } from "@/lib/db";
-import { buildCaptureDrafts } from "@/lib/quick-capture";
+import { buildCaptureDrafts, draftsToTaskRows } from "@/lib/quick-capture";
 import { exportCalendar, importCalendar } from "@/lib/calendar-file";
 import { httpLink } from "@/lib/study-tools";
 
@@ -37,7 +37,51 @@ describe("local capture", () => {
   it("leaves a choice if more than one active course matches", () => {
     expect(
       buildCaptureDrafts("Review math and physics Thursday", courses, "America/Denver", now)[0],
-    ).toMatchObject({ courseId: "", warning: "Multiple courses match. Choose a course." });
+    ).toMatchObject({ courseId: "", courseUnresolved: true });
+  });
+
+  it("keeps deadlines apart from work dates, estimates, priority, and repeat weekdays", () => {
+    const [study, report] = buildCaptureDrafts(
+      "• Review calculus every Monday and Wednesday until December 30 for 1 hour 15 minutes, low priority\n- Physics report due Friday at 5 pm, work on it Thursday",
+      courses,
+      "America/Denver",
+      now,
+    );
+    expect(study).toMatchObject({
+      title: "Review calculus",
+      plannedDate: "2026-12-07",
+      dueDate: "",
+      recurrence: "weekly",
+      recurrenceDays: [1, 3],
+      recurrenceEnd: "2026-12-30",
+      estimatedMinutes: 75,
+      priority: "low",
+    });
+    expect(report).toMatchObject({
+      title: "Physics report",
+      dueDate: "2026-12-11",
+      dueTime: "17:00",
+      plannedDate: "2026-12-10",
+    });
+    expect(draftsToTaskRows([{ ...report!, id: "report" }], "America/Denver")[0]).toMatchObject({
+      due_at: "2026-12-12T00:00:00.000Z",
+      planned_date: "2026-12-10",
+    });
+  });
+
+  it("bounds the batch and blocks saves while the course or the repeat end needs review", () => {
+    expect(() =>
+      buildCaptureDrafts(Array(21).fill("Read French").join("\n"), courses, "UTC", now),
+    ).toThrow("20 tasks");
+    const [unclear, repeating] = buildCaptureDrafts(
+      "Read physics and math; Review math every 2 weeks, start Monday",
+      courses,
+      "UTC",
+      now,
+    );
+    expect(() => draftsToTaskRows([{ ...unclear!, id: "a" }], "UTC")).toThrow("Choose the course");
+    expect(repeating).toMatchObject({ recurrence: "weekly", recurrenceInterval: 2 });
+    expect(() => draftsToTaskRows([{ ...repeating!, id: "b" }], "UTC")).toThrow("repeat end");
   });
 });
 

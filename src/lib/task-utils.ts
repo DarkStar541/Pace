@@ -223,3 +223,19 @@ export function nextOccurrence(recurrence: string, date: Date): Date | null {
     default: return null;
   }
 }
+
+export type TaskCommand = { action: "edit" | "delete" | "complete"; title: string };
+
+export function readTaskCommand(text: string): TaskCommand | null {
+  if (/[\r\n;]/.test(text.trim())) return null;
+  const query = text.trim();
+  const edit = query.match(/^(edit|delete)\s+(.+)$/i);
+  const done = edit ? null : query.match(/^mark\s+(.+?)\s+(?:as\s+)?(?:complete|done)$/i);
+  const title = (edit?.[2] ?? done?.[1] ?? "")
+    .trim()
+    .replace(/^[“"']|[”"']$/g, "")
+    .trim();
+  if (!title) return null;
+  const action = edit?.[1]?.toLowerCase() === "edit" ? "edit" : edit ? "delete" : "complete";
+  return { action, title };
+}

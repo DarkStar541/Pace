@@ -54,7 +54,7 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Supabase Edge Functions
-        run: deno check --no-lock --node-modules-dir=none supabase/functions/ai-quick-add/index.ts supabase/functions/send-deadline-push/index.ts
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/ai-quick-add/index.ts supabase/functions/send-deadline-push/index.ts supabase/functions/canvas-preview/index.ts
 
       - name: Type-check app
         run: bunx tsc --noEmit
@@ -68,7 +68,7 @@ jobs:
       - name: Build production app
         run: npm run build
 
-      - name: Verify database permissions and recurrence
+      - name: Verify database permissions, recurrence, and Canvas import
         env:
           PGHOST: 127.0.0.1
           PGPORT: ${{ job.services.postgres.ports['5432'] }}
