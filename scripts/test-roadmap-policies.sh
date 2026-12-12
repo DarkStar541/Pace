@@ -33,6 +33,34 @@ INSERT INTO auth.users
   FROM generate_series(104,107) n;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
+UPDATE public.profiles
+SET theme = 'dark', appearance = '{"preset":"midnight","colors":{"light":{},"dark":{"primary":"#b5a3ff"}},"radius":"round","cards":"raised","density":"compact","sidebar":"tinted","contrast":"high"}'
+WHERE id = auth.uid();
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE theme='dark' AND appearance->>'preset'='midnight') THEN
+    RAISE EXCEPTION 'Appearance was not stored for the signed-in user';
+  END IF;
+  BEGIN
+    UPDATE public.profiles SET appearance = jsonb_set(appearance,'{colors,dark,primary}','"url(example)"');
+    RAISE EXCEPTION 'Appearance accepted a value other than a hex color';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE public.profiles SET appearance = jsonb_set(appearance,'{density}','"unknown"');
+    RAISE EXCEPTION 'Appearance accepted an unknown density';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SELECT public.pace_submit_feedback('00000000-0000-4000-8000-000000000500','bug',' Calendar issue ','The date jumps twice.');
+SELECT public.pace_submit_feedback('00000000-0000-4000-8000-000000000500','bug','Calendar issue','The date jumps twice.');
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.pace_submit_feedback(gen_random_uuid(),'invalid','Good title','Valid description');
+    RAISE EXCEPTION 'Feedback allowed an invalid category';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM public.pace_submit_feedback(gen_random_uuid(),'feature','  ','Valid description');
+    RAISE EXCEPTION 'Feedback accepted a blank title';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
 SELECT public.pace_create_space('Biology') AS space \gset
 SELECT public.pace_invite_to_space(:'space') AS invite \gset
 SELECT set_config('test.space', :'space', false), set_config('test.invite', :'invite', false);
@@ -156,6 +184,24 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000102';
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.profiles WHERE appearance IS NOT NULL) THEN
+    RAISE EXCEPTION 'Another account can read saved appearance';
+  END IF;
+  UPDATE public.profiles SET appearance = null WHERE id = '00000000-0000-0000-0000-000000000101';
+  IF FOUND THEN RAISE EXCEPTION 'Another account can change saved appearance'; END IF;
+  BEGIN
+    PERFORM * FROM public.feedback_submissions;
+    RAISE EXCEPTION 'Feedback is visible to an ordinary account';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.pace_submit_feedback('00000000-0000-4000-8000-000000000500','bug','Calendar issue','The date jumps twice.');
+    RAISE EXCEPTION 'Another account confirmed a private feedback submission';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+RESET ROLE;
 SET ROLE anon;
 DO $$ BEGIN
   BEGIN
@@ -165,6 +211,15 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET ROLE service_role;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.feedback_submissions) <> 1
+    OR NOT EXISTS (
+      SELECT 1 FROM public.feedback_submissions
+      WHERE user_id = '00000000-0000-0000-0000-000000000101'
+        AND category = 'bug' AND title = 'Calendar issue'
+        AND description = 'The date jumps twice.' AND created_at IS NOT NULL
+    ) THEN RAISE EXCEPTION 'Feedback was missing, duplicated, or stored without attribution'; END IF;
+END $$;
 INSERT INTO public.canvas_connections (user_id,origin,encrypted_token,snapshot,fetched_at,next_refresh_at)
  VALUES
  ('00000000-0000-0000-0000-000000000101','https://school.instructure.com','sealed-1','{}',now()-interval '7 hours',now()-interval '1 hour'),
@@ -226,4 +281,4 @@ DO $$ DECLARE n integer; BEGIN
   IF (SELECT count(*) FROM public.pace_claim_deadline_push('2026-12-08T09:00Z')) <> 0 THEN RAISE EXCEPTION 'Reminder was claimed twice'; END IF;
 END $$;
 SQL
-echo 'RLS, single-use invites, recurrence, push claims, Canvas refresh, and Cloud Quick Add quota checks passed.'
+echo 'RLS, single-use invites, recurrence, push claims, Canvas refresh, Cloud Quick Add quotas, feedback, and appearance checks passed.'

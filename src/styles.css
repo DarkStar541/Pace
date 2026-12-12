@@ -10,13 +10,13 @@
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: max(0px, calc(var(--radius) - var(--pace-radius-step, 4px)));
+  --radius-md: max(0px, calc(var(--radius) - var(--pace-radius-step, 4px) / 2));
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-xl: calc(var(--radius) + 1 * var(--pace-radius-step, 4px));
+  --radius-2xl: calc(var(--radius) + 2 * var(--pace-radius-step, 4px));
+  --radius-3xl: calc(var(--radius) + 3 * var(--pace-radius-step, 4px));
+  --radius-4xl: calc(var(--radius) + 4 * var(--pace-radius-step, 4px));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -1866,6 +1866,17 @@ button, [role="button"] { transition-duration: 140ms; }
 /* Neutral system refinement: consistent page composition and quiet surfaces. */
 html.theme-neutral {
   color-scheme: light;
+  --pace-card-radius: .85rem;
+  --pace-hero-radius: .95rem;
+  --pace-control-radius: .55rem;
+  --pace-card-border: var(--border);
+  --pace-card-shadow: var(--shadow-card);
+  --pace-page-top: clamp(1.5rem, 3vw, 2.75rem);
+  --pace-dashboard-gap: 1rem;
+  --pace-widget-padding: 1.15rem;
+  --pace-nav-padding: .65rem .75rem;
+  --pace-row-padding: .625rem;
+  --pace-control-height-adjustment: 0px;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
 }
@@ -1878,7 +1889,7 @@ html.theme-neutral h1, html.theme-neutral h2, html.theme-neutral h3 {
 }
 html.theme-neutral main.page-wash > div {
   max-width: 1360px !important;
-  padding-top: clamp(1.5rem, 3vw, 2.75rem) !important;
+  padding-top: var(--pace-page-top) !important;
   padding-bottom: 3rem;
 }
 html.theme-neutral .app-sidebar {
@@ -1891,13 +1902,13 @@ html.theme-neutral .app-sidebar {
 }
 
 html.theme-neutral .app-wordmark-mark {
-  width: 2rem; height: 2rem; border-radius: .6rem !important;
+  width: 2rem; height: 2rem; border-radius: var(--pace-control-radius) !important;
   background: var(--primary) !important; color: var(--primary-foreground) !important;
   box-shadow: none !important;
 }
 html.theme-neutral .app-nav-link {
-  min-height: 2.55rem; padding: .65rem .75rem !important;
-  border-radius: .55rem !important; font-weight: 500;
+  min-height: 2.55rem; padding: var(--pace-nav-padding) !important;
+  border-radius: var(--pace-control-radius) !important; font-weight: 500;
   color: var(--sidebar-foreground);
 }
 html.theme-neutral .app-nav-link[data-status="active"] {
@@ -1906,7 +1917,7 @@ html.theme-neutral .app-nav-link[data-status="active"] {
   box-shadow: none !important;
 }
 html.theme-neutral .app-new-task-button {
-  border-radius: .65rem !important; box-shadow: none !important;
+  border-radius: var(--pace-control-radius) !important; box-shadow: none !important;
 }
 html.theme-neutral .page-intro {
   display: flex; flex-wrap: wrap; align-items: end; gap: 1rem;
@@ -1927,9 +1938,9 @@ html.theme-neutral .page-intro .overline-label {
 html.theme-neutral .dashboard-heading {
   min-height: 0 !important; align-items: center !important;
   gap: 1.25rem; padding: 1.5rem 1.65rem !important;
-  border: 1px solid var(--border) !important; border-radius: .95rem !important;
+  border: 1px solid var(--border) !important; border-radius: var(--pace-hero-radius) !important;
   color: var(--foreground) !important; background: var(--card) !important;
-  box-shadow: var(--shadow-card) !important;
+  box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .dashboard-heading::after { display: none !important; }
 html.theme-neutral .dashboard-heading h1 {
@@ -1967,13 +1978,13 @@ html.theme-neutral .dashboard-summary-gauge > span {
 html.theme-neutral .dashboard-composition,
 html.theme-neutral .dashboard-customize-layout {
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1rem; align-items: start;
+  gap: var(--pace-dashboard-gap); align-items: start;
 }
 html.theme-neutral .dashboard-widget {
   grid-column: span 6; min-width: 0; overflow: hidden;
-  padding: 1.15rem !important; border: 1px solid var(--border) !important;
-  border-radius: .85rem !important; background: var(--card) !important;
-  box-shadow: var(--shadow-card) !important;
+  padding: var(--pace-widget-padding) !important; border: 1px solid var(--pace-card-border) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--card) !important;
+  box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .dashboard-widget[data-widget="quickadd"],
 html.theme-neutral .dashboard-widget[data-widget="calendar"] { grid-column: 1 / -1; }
@@ -1982,30 +1993,30 @@ html.theme-neutral .dashboard-widget > .dashboard-widget-heading {
   border-bottom: 1px solid var(--border) !important;
 }
 html.theme-neutral .dashboard-widget h2 { font-size: .72rem; letter-spacing: .08em; }
-html.theme-neutral .dashboard-widget:hover { transform: none !important; box-shadow: var(--shadow-card) !important; }
+html.theme-neutral .dashboard-widget:hover { transform: none !important; box-shadow: var(--pace-card-shadow) !important; }
 html.theme-neutral .page-section,
 html.theme-neutral .rounded-2xl.border.border-border.bg-card {
-  border: 1px solid var(--border) !important; border-radius: .85rem !important;
-  background: var(--card) !important; box-shadow: var(--shadow-card) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important;
+  background: var(--card) !important; box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .course-card {
-  border-radius: .85rem !important; background: var(--card) !important;
-  box-shadow: var(--shadow-card) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--card) !important;
+  box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .course-card > div:first-child { height: 3px; }
 html.theme-neutral .course-card:hover { transform: none !important; border-color: var(--input); }
 html.theme-neutral .projected-work-chip {
   border-radius: .4rem !important; background: var(--background) !important;
 }
-html.theme-neutral .app-mobile-add { box-shadow: var(--shadow-card) !important; }
-html.theme-neutral input:not([type="checkbox"]):not([type="radio"]),
+html.theme-neutral .app-mobile-add { box-shadow: var(--pace-card-shadow) !important; }
+html.theme-neutral input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 html.theme-neutral textarea,
 html.theme-neutral [role="combobox"] {
-  border-radius: .55rem;
+  border-radius: var(--pace-control-radius);
 }
 /* Button interaction motion is defined once in the universal interaction layer below. */
 html.theme-neutral .appearance-mode,
-html.theme-neutral form > section { border-radius: .85rem; }
+html.theme-neutral form > section { border-radius: var(--pace-card-radius); }
 @media (max-width: 1023px) {
   html.theme-neutral .app-main { padding-left: 0 !important; }
 }
@@ -2300,21 +2311,90 @@ html.theme-neutral .dashboard-customize-layout > [data-widget="calendar"] {
 
 /* AI Quick Add is the primary Dashboard capture action. */
 .dashboard-ai-quick-add {
-  border: 1px solid hsl(var(--primary) / 0.28);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
   border-radius: 1rem;
-  background: linear-gradient(135deg, hsl(var(--primary) / 0.055), hsl(var(--card)) 58%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 5.5%, var(--card)), var(--card) 58%);
   padding: clamp(1rem, 2vw, 1.5rem);
-  box-shadow: 0 2px 10px hsl(var(--foreground) / 0.035);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 3.5%, transparent);
 }
 .dashboard-ai-quick-add .dashboard-widget-heading {
-  border-bottom-color: hsl(var(--primary) / 0.18);
+  border-bottom-color: color-mix(in srgb, var(--primary) 18%, var(--border));
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-ai-quick-add {
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   .dashboard-ai-quick-add:focus-within {
-    border-color: hsl(var(--primary) / 0.48);
-    box-shadow: 0 4px 18px hsl(var(--primary) / 0.09);
+    border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+    box-shadow: 0 4px 18px color-mix(in srgb, var(--primary) 9%, transparent);
   }
+}
+
+/* Appearance controls share the same tokens as workspace surfaces and popovers. */
+html.theme-neutral[data-pace-radius="sharp"] {
+  --radius: 0px;
+  --pace-radius-step: 0px;
+  --pace-card-radius: 0px;
+  --pace-hero-radius: 0px;
+  --pace-control-radius: 0px;
+}
+html.theme-neutral[data-pace-radius="round"] {
+  --radius: 1.15rem;
+  --pace-card-radius: 1.55rem;
+  --pace-hero-radius: 1.65rem;
+  --pace-control-radius: .9rem;
+}
+html.theme-neutral[data-pace-cards="raised"] {
+  --pace-card-shadow: var(--shadow-lift);
+}
+html.theme-neutral[data-pace-cards="flat"] {
+  --pace-card-shadow: none;
+  --pace-card-border: transparent;
+}
+html.theme-neutral[data-pace-density="compact"] {
+  --pace-page-top: 1.125rem;
+  --pace-dashboard-gap: .65rem;
+  --pace-widget-padding: .85rem;
+  --pace-nav-padding: .48rem .65rem;
+  --pace-row-padding: .35rem;
+  --pace-control-height-adjustment: -4px;
+}
+html.theme-neutral[data-pace-density="spacious"] {
+  --pace-page-top: clamp(1.9rem, 4vw, 3.35rem);
+  --pace-dashboard-gap: 1.4rem;
+  --pace-widget-padding: 1.45rem;
+  --pace-nav-padding: .85rem .9rem;
+  --pace-row-padding: .95rem;
+  --pace-control-height-adjustment: 6px;
+}
+html.theme-neutral[data-pace-contrast="high"] { --pace-card-border: var(--border); }
+[data-pace-contrast="high"] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+[data-pace-radius] .app-mobile-nav {
+  background: color-mix(in srgb, var(--sidebar) 94%, transparent);
+}
+[data-pace-radius] .text-primary,
+[data-pace-radius] .hover\:text-primary:hover {
+  color: var(--pace-accent-text, var(--primary));
+}
+[data-pace-density] .pace-task-row {
+  padding-block: var(--pace-row-padding);
+}
+html:is([data-pace-density="compact"], [data-pace-density="spacious"]) .pace-control-size {
+  height: calc(2.25rem + var(--pace-control-height-adjustment));
+}
+html:is([data-pace-density="compact"], [data-pace-density="spacious"]) .pace-button[data-size="default"] {
+  height: calc(2.25rem + var(--pace-control-height-adjustment));
+}
+html:is([data-pace-density="compact"], [data-pace-density="spacious"]) .pace-button[data-size="sm"] {
+  height: calc(2rem + var(--pace-control-height-adjustment));
+}
+
+[data-pace-radius] .pace-button[data-variant="default"]:hover:not(:disabled) {
+  background-color: var(--pace-primary-hover, color-mix(in srgb, var(--primary) 90%, transparent));
+}
+[data-pace-radius] .pace-button[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--pace-secondary-hover, color-mix(in srgb, var(--secondary) 80%, transparent));
 }

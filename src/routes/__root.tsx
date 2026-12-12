@@ -74,8 +74,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Applies the saved theme before paint to avoid a flash.
-const themeScript = `try{var r=document.documentElement;var t=localStorage.getItem('studyos-theme')||'system';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))r.classList.add('dark');r.classList.add('theme-neutral');if(localStorage.getItem('studyos-visual-style')!=='neutral')localStorage.setItem('studyos-visual-style','neutral')}catch(e){}`;
+// Public pages follow the device. The signed-in layout applies the account's saved appearance.
+const themeScript = `var r=document.documentElement;r.classList.add('theme-neutral');if(matchMedia('(prefers-color-scheme: dark)').matches)r.classList.add('dark');`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   staticData: { sitemap: false },

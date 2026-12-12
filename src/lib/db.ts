@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import type { ThemeSettings } from "@/lib/theme";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { nextInstanceDates } from "./recurrence";
@@ -143,6 +144,34 @@ export function useSave(table: TableName) {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
+export function useSaveAppearance() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, settings }: { userId: string; settings: ThemeSettings }) => {
+      const result = await supabase.from("profiles")
+        .update({ theme: settings.mode, appearance: settings.appearance })
+        .eq("id", userId).select("id,theme,appearance").single();
+      if (!result.error) return result.data;
+      if (result.error.code === "PGRST204" || result.error.code === "42703") {
+        throw new Error("Theme saving is still being set up. Try again later.");
+      }
+      throw new Error("Pace couldn’t confirm that your appearance was saved. Please try again.");
+    },
+    onSuccess: async (saved) => {
+      await cache.cancelQueries({ queryKey: profileQuery.queryKey });
+      cache.setQueryData(profileQuery.queryKey, (old) => old?.id === saved.id ? { ...old, ...saved } : old);
+    },
+  });
+}
+
+export async function submitFeedback(args: Database["public"]["Functions"]["pace_submit_feedback"]["Args"]) {
+  const result = await supabase.rpc("pace_submit_feedback", args);
+  if (result.error?.code === "PGRST202") throw new Error("Feedback is still being set up. Please try again later.");
+  if (result.error || result.data !== args.p_submission_id) {
+    throw new Error("Pace couldn’t confirm that your feedback was saved. Please try again.");
+  }
+}
+
 export const cloudQuickAddQuery = queryOptions({
   queryKey: ["cloud-quick-add"],
   staleTime: STALE,

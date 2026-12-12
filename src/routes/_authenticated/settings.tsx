@@ -1,9 +1,9 @@
 import { BrowserNotificationSettings } from "@/components/browser-notifications";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useProfile, useSave } from "@/lib/db";
-import { applyTheme } from "@/lib/theme";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { PRIORITIES } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,8 @@ function SettingsPage() {
   const profileQuery = useProfile();
   const { data: profile } = profileQuery;
   const save = useSave("profiles");
-  const [f, setF] = useState({ display_name: "", school: "", timezone: "UTC", theme: "system", default_task_view: "list", default_priority: "medium", default_duration_minutes: "60", week_starts_on: "1", focus_minutes: "25", short_break_minutes: "5", long_break_minutes: "15", long_break_every: "4" });
+  const [f, setF] = useState({ display_name: "", school: "", timezone: "UTC", default_task_view: "list", default_priority: "medium", default_duration_minutes: "60", week_starts_on: "1", focus_minutes: "25", short_break_minutes: "5", long_break_minutes: "15", long_break_every: "4" });
+  const lastHydration = useRef("");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -82,12 +83,16 @@ function SettingsPage() {
 
   useEffect(() => {
     if (!profile) return;
-    setF({
-      display_name: profile.display_name ?? "", school: profile.school ?? "", timezone: profile.timezone, theme: profile.theme,
+    const fields = {
+      display_name: profile.display_name ?? "", school: profile.school ?? "", timezone: profile.timezone,
       default_task_view: profile.default_task_view, default_priority: profile.default_priority,
       default_duration_minutes: String(profile.default_duration_minutes), week_starts_on: String(profile.week_starts_on),
       focus_minutes: String(profile.focus_minutes), short_break_minutes: String(profile.short_break_minutes), long_break_minutes: String(profile.long_break_minutes), long_break_every: String(profile.long_break_every),
-    });
+    };
+    const signature = JSON.stringify([profile.id, fields]);
+    if (signature === lastHydration.current) return;
+    lastHydration.current = signature;
+    setF(fields);
   }, [profile]);
 
   if (profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your settings…" />;
@@ -101,18 +106,24 @@ function SettingsPage() {
     e.preventDefault();
     await save.mutateAsync({
       id: profile!.id, display_name: f.display_name.slice(0, 80) || null, school: f.school.slice(0, 120) || null, timezone: f.timezone,
-      theme: f.theme, default_task_view: f.default_task_view, default_priority: f.default_priority,
+      default_task_view: f.default_task_view, default_priority: f.default_priority,
       default_duration_minutes: Math.max(5, Math.min(600, parseInt(f.default_duration_minutes) || 60)), week_starts_on: +f.week_starts_on,
       focus_minutes: Math.max(5, Math.min(180, parseInt(f.focus_minutes) || 25)), short_break_minutes: Math.max(1, Math.min(60, parseInt(f.short_break_minutes) || 5)),
       long_break_minutes: Math.max(1, Math.min(60, parseInt(f.long_break_minutes) || 15)), long_break_every: Math.max(2, Math.min(12, parseInt(f.long_break_every) || 4)),
     });
-    applyTheme(f.theme);
     toast.success("Settings saved");
   }
 
   return (
     <div className="max-w-2xl">
-      <div className="page-intro mb-8 border-b border-border/70 pb-6"><p className="overline-label mb-2">MAKE IT YOURS</p><h1 className="text-5xl font-semibold">Settings<span className="text-primary">.</span></h1><p className="mt-2 text-sm text-muted-foreground">Shape your workspace around the way you study.</p></div>
+      <div className="page-intro mb-8 border-b border-border/70 pb-6">
+        <div>
+          <h1 className="text-5xl font-semibold">Settings<span className="text-primary">.</span></h1>
+          <p className="mt-2 text-sm text-muted-foreground">Shape your workspace around the way you study.</p>
+        </div>
+        <Button asChild variant="outline" size="sm"><Link to="/feedback">Send feedback or report a bug</Link></Button>
+      </div>
+      <AppearanceSettings userId={profile.id} />
       <form onSubmit={submit} className="space-y-6">
         <Card title="Profile">
           <Row label="Display name"><Input value={f.display_name} onChange={set("display_name")} /></Row>
@@ -121,20 +132,7 @@ function SettingsPage() {
             <Select value={f.timezone} onValueChange={(value) => setF((p) => ({ ...p, timezone: value }))}><SelectTrigger className={sel}><SelectValue placeholder="Choose a time zone" /></SelectTrigger><SelectContent className="max-h-80">{timezoneOptions.map((z) => <SelectItem key={z} value={z}>{z.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select>
           </Row>
         </Card>
-        <Card title="Appearance">
-          <div className="appearance-mode">
-            <div className="mb-3"><p className="text-sm font-medium">Color mode</p><p className="text-xs text-muted-foreground">
-              Choose light, dark, or follow your device appearance.
-            </p></div>
-            <div className="flex flex-wrap gap-2">
-              {["light", "dark", "system"].map((t) => (
-                <Button key={t} type="button" variant={f.theme === t ? "default" : "outline"} size="sm" className="capitalize" onClick={() => { setF((p) => ({ ...p, theme: t })); applyTheme(t); }}>{t}</Button>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-            Pace uses one consistent, neutral design across your workspace. You can still choose light, dark, or system appearance above.
-          </div>
+        <Card title="Calendar defaults">
           <Row label="Week starts on">
             <Select value={f.week_starts_on} onValueChange={(value) => setF((p) => ({ ...p, week_starts_on: value }))}><SelectTrigger className={sel}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">Monday</SelectItem><SelectItem value="0">Sunday</SelectItem></SelectContent></Select>
           </Row>

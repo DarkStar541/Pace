@@ -1,14 +1,16 @@
 import { DeadlineNotifications } from "@/components/browser-notifications";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, Plus, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, MessageSquare, Plus, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/lib/db";
-import { applyTheme, applyStyle, getSavedStyle } from "@/lib/theme";
+import { AppearanceProvider } from "@/components/appearance-provider";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { LazyTaskDialog } from "@/components/lazy-task-dialog";
+
+const authenticated = getRouteApi("/_authenticated");
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -20,7 +22,7 @@ const NAV = [
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
-const DESKTOP_NAV = [...NAV.slice(0, -1), { to: "/study" as const, label: "Study tools", icon: BookOpenCheck }, { to: "/spaces" as const, label: "Study spaces", icon: Users }, NAV[7]];
+const DESKTOP_NAV = [...NAV.slice(0, -1), { to: "/study" as const, label: "Study tools", icon: BookOpenCheck }, { to: "/spaces" as const, label: "Study spaces", icon: Users }, { to: "/feedback" as const, label: "Feedback", icon: MessageSquare }, NAV[7]];
 
 function Wordmark() {
   return (
@@ -32,24 +34,12 @@ function Wordmark() {
 }
 
 export function AppShell() {
-  const { data: profile } = useProfile();
+  const { user } = authenticated.useRouteContext();
+  const { data: profileRecord } = useProfile();
+  const profile = profileRecord?.id === user.id ? profileRecord : null;
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
-
-  useEffect(() => {
-    if (profile?.theme) applyTheme(profile.theme);
-    applyStyle(getSavedStyle());
-  }, [profile?.theme]);
-
-  // Keep system mode in sync if the operating system theme changes mid-session.
-  useEffect(() => {
-    if (profile?.theme !== "system") return undefined;
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => applyTheme("system");
-    preference.addEventListener("change", sync);
-    return () => preference.removeEventListener("change", sync);
-  }, [profile?.theme]);
 
   // Keyboard shortcut: "n" opens new task (ignored while typing).
   useEffect(() => {
@@ -82,6 +72,7 @@ export function AppShell() {
   const initial = (profile?.display_name ?? "P").trim().charAt(0).toUpperCase() || "P";
 
   return (
+    <AppearanceProvider key={user.id} profile={profile} userId={user.id}>
     <div className="min-h-screen bg-background">
       {profile && <DeadlineNotifications profileId={profile.id} timeZone={profile.timezone} />}
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-[15.5rem] flex-col overflow-y-auto overscroll-contain px-5 py-7">
@@ -142,5 +133,6 @@ export function AppShell() {
 
       {addOpen && <LazyTaskDialog open={addOpen} onOpenChange={setAddOpen} />}
     </div>
+    </AppearanceProvider>
   );
 }
