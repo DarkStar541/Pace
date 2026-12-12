@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { cloudTaskDrafts, saveTaskDrafts, useCourses, useProfile } from "@/lib/db";
+import { useServerFn } from "@tanstack/react-start";
+import { aiTaskDrafts } from "@/lib/ai-drafts.functions";
+import { saveTaskDrafts, useCourses, useProfile } from "@/lib/db";
 import type { CaptureDraft } from "@/lib/quick-capture";
 import { dateKeyInTimeZone } from "@/lib/task-utils";
 
@@ -17,6 +19,7 @@ export function useCaptureReview() {
   const [working, setWorking] = useState<"parsing" | "saving" | null>(null);
   const [notice, setNotice] = useState("");
   const gate = useRef(false);
+  const askAI = useServerFn(aiTaskDrafts);
   const timeZone = profile.data?.timezone ?? "UTC";
   const defaults = {
     priority: profile.data?.default_priority ?? "medium",
@@ -37,7 +40,9 @@ export function useCaptureReview() {
         try {
           const model = await import("@/lib/on-device-capture");
           if (mode === "cloud") {
-            const output = await cloudTaskDrafts(text, dateKeyInTimeZone(new Date(), timeZone));
+            const reply = await askAI({ data: { text, today: dateKeyInTimeZone(new Date(), timeZone) } });
+            if (reply.error) throw new Error(reply.error);
+            const output = JSON.parse(reply.drafts) as unknown;
             result = model.validateModelDrafts(JSON.stringify(output), active).map((draft) => ({
               ...draft,
               estimatedMinutes: draft.estimatedMinutes ?? defaults.estimatedMinutes,
@@ -48,7 +53,7 @@ export function useCaptureReview() {
           if (result.length < local.length) throw new Error("Incomplete draft.");
         } catch {
           result = local;
-          const label = mode === "cloud" ? "Cloud AI" : "On-device AI";
+          const label = mode === "cloud" ? "AI" : "On-device AI";
           setNotice(
             `${label} couldn’t prepare the batch. Review the browser’s standard drafts below.`,
           );
