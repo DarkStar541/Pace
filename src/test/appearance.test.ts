@@ -5,6 +5,7 @@ import {
   colorScheme,
   contrastRatio,
   defaultTheme,
+  normalizeHexColor,
   paletteFor,
   presets,
   readTheme,
@@ -12,6 +13,13 @@ import {
 } from "@/lib/theme";
 
 describe("workspace appearance", () => {
+  it("normalizes pasted hex colors without accepting incomplete or non-hex values", () => {
+    expect(normalizeHexColor("  25A1FE  ")).toBe("#25a1fe");
+    expect(normalizeHexColor("#e0dfda")).toBe("#e0dfda");
+    expect(normalizeHexColor("#123")).toBeNull();
+    expect(normalizeHexColor("red")).toBeNull();
+  });
+
   it("retains the legacy color mode and safely handles missing or malformed preferences", () => {
     expect(readTheme("dark", null)).toEqual({ ...defaultTheme, mode: "dark" });
     expect(

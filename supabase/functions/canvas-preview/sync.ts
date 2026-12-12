@@ -18,7 +18,7 @@ export async function readCanvasConnection(
 ): Promise<CanvasConnection | null> {
   const { data, error } = await admin
     .from("canvas_connections")
-    .select("origin,state,snapshot,fetched_at")
+    .select("origin,state,snapshot,fetched_at,next_refresh_at")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new CanvasError("Canvas automatic refresh needs its database migration.", 503);
@@ -26,6 +26,7 @@ export async function readCanvasConnection(
   return {
     state: data.origin === origin ? data.state : "reconnect",
     fetchedAt: data.fetched_at,
+    nextRefreshAt: data.next_refresh_at,
     snapshot: data.snapshot,
   };
 }
@@ -40,6 +41,7 @@ export async function connectCanvas(
   const snapshot = await captureCanvasSnapshot(origin, token);
   const encryptedToken = await sealCanvasToken(key, token, userId, origin);
   const fetchedAt = hours(0);
+  const nextRefreshAt = hours(6);
   const { error } = await admin.from("canvas_connections").upsert({
     user_id: userId,
     origin,
@@ -47,13 +49,13 @@ export async function connectCanvas(
     snapshot,
     fetched_at: fetchedAt,
     attempted_at: fetchedAt,
-    next_refresh_at: hours(6),
+    next_refresh_at: nextRefreshAt,
     lease_id: null,
     lease_until: null,
     state: "connected",
   });
   if (error) throw new CanvasError("Couldn’t save the Canvas connection.", 503);
-  return { snapshot, fetchedAt, state: "connected" };
+  return { snapshot, fetchedAt, nextRefreshAt, state: "connected" };
 }
 
 export async function disconnectCanvas(admin: SupabaseClient, userId: string) {

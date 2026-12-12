@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Palette } from "lucide-react";
+import { Palette, RotateCcw } from "lucide-react";
 import { useSaveAppearance } from "@/lib/db";
 import {
   appearanceIssues,
@@ -7,6 +7,7 @@ import {
   colorScheme,
   defaultTheme,
   hasCustomColors,
+  normalizeHexColor,
   paletteFor,
   presets,
   useWorkspaceAppearance,
@@ -14,6 +15,7 @@ import {
   type Theme,
 } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type DesignKey = "radius" | "cards" | "density" | "sidebar" | "contrast";
 const designControls = [
@@ -86,6 +88,13 @@ export function AppearanceSettings({ userId }: { userId: string }) {
   function change(patch: Partial<Appearance>, mode = current.mode) {
     setDraft({ mode, appearance: { ...appearance, ...patch } });
     setMessage(undefined);
+  }
+
+  function changeColor(key: (typeof colorFields)[number][0], value: string | null) {
+    const colors = { ...appearance.colors[scheme] };
+    if (value === null) delete colors[key];
+    else colors[key] = value;
+    change({ colors: { ...appearance.colors, [scheme]: colors } });
   }
 
   function choosePreset(preset: Appearance["preset"]) {
@@ -205,28 +214,14 @@ export function AppearanceSettings({ userId }: { userId: string }) {
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {colorFields.map(([key, label]) => (
-              <label
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm"
-                key={key}
-              >
-                <input
-                  type="color"
-                  aria-label={label}
-                  value={palette[key]}
-                  className="size-8 shrink-0 cursor-pointer border-0 bg-transparent"
-                  onChange={(event) =>
-                    change({
-                      colors: {
-                        ...appearance.colors,
-                        [scheme]: { ...appearance.colors[scheme], [key]: event.target.value },
-                      },
-                    })
-                  }
-                />
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  {label} <code className="text-xs text-muted-foreground">{palette[key]}</code>
-                </span>
-              </label>
+              <PaletteField
+                key={`${scheme}-${appearance.preset}-${key}`}
+                label={label}
+                value={palette[key]}
+                customized={appearance.colors[scheme][key] !== undefined}
+                onChange={(color) => changeColor(key, color)}
+                onReset={() => changeColor(key, null)}
+              />
             ))}
           </div>
           {issues.length > 0 && (
@@ -297,5 +292,74 @@ export function AppearanceSettings({ userId }: { userId: string }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function PaletteField({
+  label,
+  value,
+  customized,
+  onChange,
+  onReset,
+}: {
+  label: string;
+  value: string;
+  customized: boolean;
+  onChange(value: string): void;
+  onReset(): void;
+}) {
+  const [hex, setHex] = useState<string | null>(null);
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5">
+      <input
+        type="color"
+        aria-label={label}
+        value={value}
+        className="size-8 shrink-0 cursor-pointer border-0 bg-transparent"
+        onChange={(event) => {
+          setHex(null);
+          onChange(event.target.value);
+        }}
+      />
+      <label className="grid min-w-0 flex-1 gap-0.5 text-sm">
+        {label}
+        <Input
+          type="text"
+          value={hex ?? value}
+          aria-label={`${label} hex code`}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-invalid={hex !== null && !normalizeHexColor(hex) ? true : undefined}
+          pattern="#?[0-9A-Fa-f]{6}"
+          title="Enter a six-digit hex color, such as #2563EB."
+          className="w-24 max-w-full px-1.5 font-mono text-xs"
+          maxLength={7}
+          onChange={(event) => {
+            const next = event.target.value.trim();
+            setHex(next);
+            const valid = normalizeHexColor(next);
+            if (valid) onChange(valid);
+          }}
+          onBlur={() => setHex(null)}
+        />
+      </label>
+      {customized && (
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-7 shrink-0"
+          aria-label={`Restore preset color for ${label}`}
+          title="Restore preset color"
+          onClick={() => {
+            setHex(null);
+            onReset();
+          }}
+        >
+          <RotateCcw aria-hidden="true" className="size-3.5" />
+        </Button>
+      )}
+    </div>
   );
 }

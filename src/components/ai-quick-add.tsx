@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WandSparkles } from "lucide-react";
 import { CaptureReview } from "@/components/capture-review";
 import { useCaptureReview } from "@/hooks/use-capture-review";
+import { SavedCaptures } from "@/components/saved-captures";
 import { QuickTaskActions } from "@/components/quick-task-actions";
 import type { OnDeviceAvailability } from "@/lib/on-device-capture";
 import { readTaskCommand, type TaskCommand } from "@/lib/task-utils";
@@ -21,6 +22,18 @@ export function AiQuickAdd() {
   const [useModel, setUseModel] = useState(false);
   const [action, setAction] = useState<TaskCommand | null>(null);
   const command = readTaskCommand(capture);
+
+  function loadCapture(text: string) {
+    if (
+      capture.trim() &&
+      capture !== text &&
+      !window.confirm("Replace the text currently in Quick Add?")
+    )
+      return;
+    review.discard();
+    setAction(null);
+    setCapture(text);
+  }
 
   useEffect(() => {
     if (!("LanguageModel" in globalThis)) return;
@@ -115,7 +128,9 @@ export function AiQuickAdd() {
               {downloading ? "Downloading Chrome’s model…" : "Download on-device AI"}
             </Button>
           ) : (
-            <span className="text-xs text-muted-foreground">Drafted by AI — leave out private information</span>
+            <span className="text-xs text-muted-foreground">
+              Drafted by AI — leave out private information
+            </span>
           )}
           <Button
             type="submit"
@@ -144,6 +159,12 @@ export function AiQuickAdd() {
         />
       )}
       <CaptureReview review={review} onSaved={() => setCapture("")} />
+      <SavedCaptures
+        text={capture}
+        disabled={review.working !== null || !!action || review.drafts.length > 0}
+        onLoad={loadCapture}
+        onSaved={(saved) => setCapture((current) => (current.trim() === saved ? "" : current))}
+      />
     </div>
   );
 }

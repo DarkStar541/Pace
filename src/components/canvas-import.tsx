@@ -1,7 +1,13 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { importCanvasCourse, requestCanvas, useCourses, useProfile } from "@/lib/db";
+import {
+  CanvasRequestError,
+  importCanvasCourse,
+  requestCanvas,
+  useCourses,
+  useProfile,
+} from "@/lib/db";
 import type {
   CanvasAssignment,
   CanvasCourse,
@@ -35,6 +41,8 @@ export function CanvasImport() {
     refetchOnWindowFocus: true,
     retry: false,
   });
+  const functionMissing =
+    connectionQuery.error instanceof CanvasRequestError && connectionQuery.error.status === 404;
   const [courseId, setCourseId] = useState("");
   const [existing, setExisting] = useState("");
   const [preview, setPreview] = useState<AssignmentList | null>(null);
@@ -190,7 +198,12 @@ export function CanvasImport() {
                   ? `Last fetched ${dateFormat.format(new Date(connection.fetchedAt))}`
                   : `Connected to ${catalog.source} for this visit.`}
               </p>
-              {connection?.state === "connected" && <p>Automatic refresh about every six hours.</p>}
+              {connection?.state === "connected" && (
+                <p>Automatic refresh about every six hours, even when Pace is closed.</p>
+              )}
+              {connection?.nextRefreshAt && connection.state !== "reconnect" && (
+                <p>Next eligible refresh {dateFormat.format(new Date(connection.nextRefreshAt))}</p>
+              )}
               {connection?.state === "retrying" && (
                 <p role="status">
                   Canvas couldn’t refresh. Pace will retry. Your last preview is still available.
@@ -361,6 +374,22 @@ export function CanvasImport() {
         <p role="status" className="text-sm text-muted-foreground">
           Checking Canvas connection…
         </p>
+      ) : functionMissing ? (
+        <div className="space-y-2" role="status">
+          <p className="font-medium">Canvas setup is incomplete</p>
+          <p className="text-sm text-muted-foreground">
+            Ask a Pace admin to deploy the canvas-preview Edge Function to this Lovable project.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={connectionQuery.isFetching}
+            onClick={() => void connectionQuery.refetch()}
+          >
+            Check deployment
+          </Button>
+        </div>
       ) : (
         <form className="space-y-3" onSubmit={(event) => void loadCourses(event)}>
           <p className="text-sm text-muted-foreground">
@@ -369,7 +398,8 @@ export function CanvasImport() {
           </p>
           {connectionQuery.error && (
             <p role="status" className="text-sm text-muted-foreground">
-              Automatic refresh is currently unavailable. You can still preview for this visit.
+              Pace couldn’t load your saved connection. You can try a one-time preview while
+              automatic refresh is unavailable.
             </p>
           )}
           <label className="flex items-center gap-2 text-sm">

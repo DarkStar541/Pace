@@ -188,6 +188,11 @@ export function paletteFor(settings: ThemeSettings, systemDark: boolean): Palett
   return palette;
 }
 
+export function normalizeHexColor(value: string) {
+  const hex = value.trim().replace(/^#/, "");
+  return /^[0-9a-f]{6}$/i.test(hex) ? `#${hex.toLowerCase()}` : null;
+}
+
 function channels(hex: string) {
   return [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
 }

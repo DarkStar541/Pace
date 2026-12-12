@@ -1,9 +1,8 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { useProfile, useTasks, useSave } from "@/lib/db";
 import { projectRecurringOccurrences } from "@/lib/recurrence";
-import { QuickTaskActions } from "@/components/quick-task-actions";
-import { dateKeyInTimeZone, weeklyWorkload, readTaskCommand, type TaskCommand } from "@/lib/task-utils";
+import { dateKeyInTimeZone, weeklyWorkload } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/query-state";
@@ -15,8 +14,6 @@ export function StudyPlan() {
   const { data: profile } = useProfile();
   const save = useSave("tasks");
   const [budget, setBudget] = useState("90");
-  const [command, setCommand] = useState("");
-  const [requested, setRequested] = useState<TaskCommand | null>(null);
   const tasks = tasksQuery.data;
   const timeZone = profile?.timezone ?? "UTC";
   const today = dateKeyInTimeZone(new Date(), timeZone);
@@ -62,11 +59,6 @@ export function StudyPlan() {
     }
     return [...indexed.values()];
   }, [tasks, profile?.week_starts_on, fallback, timeZone]);
-  function find(event: FormEvent) {
-    event.preventDefault();
-    setRequested(readTaskCommand(command));
-  }
-
   if (tasksQuery.isLoading) return <QueryState loading loadingLabel="Finding work to plan…" />;
   if (tasksQuery.error)
     return <QueryState error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} />;
@@ -135,26 +127,6 @@ export function StudyPlan() {
           </p>
         )}
       </div>
-      <form onSubmit={find} className="grid gap-2 border-t border-border pt-3">
-        <label className="text-sm font-semibold">
-          Find a task to edit or delete
-          <Input
-            className="mt-2"
-            value={command}
-            onChange={(event) => setCommand(event.target.value)}
-            placeholder="Example: edit physics lab"
-          />
-        </label>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!/^(edit|delete)\s+\S/i.test(command.trim())}
-          className="justify-self-start"
-        >
-          Find task
-        </Button>
-      </form>
-      {requested && <QuickTaskActions command={requested} />}
     </section>
   );
 }

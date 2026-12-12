@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import { Paperclip, Plus, SkipForward, Trash2, X } from "lucide-react";
+import { Plus, SkipForward, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -368,10 +368,6 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
               </div>
             </div>
           </div>
-
-          <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-            <Paperclip className="size-3.5" /> File attachments arrive with the Knowledge Library (Stage 4).
-          </p>
 
           <div className="flex items-center justify-between gap-2 pt-2">
             {task ? (

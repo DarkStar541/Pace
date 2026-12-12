@@ -2,8 +2,12 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-export function resultData<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
+export function resultData<T>(result: {
+  data: T | null;
+  error: { message: string; code?: string } | null;
+}): T {
+  if (result.error)
+    throw Object.assign(new Error(result.error.message), { code: result.error.code });
   return result.data as T;
 }
 
@@ -15,7 +19,10 @@ export function useStudyMutation<Input, Result>(
   return useMutation({
     mutationFn,
     onSuccess: () => cache.invalidateQueries({ queryKey }),
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) =>
+      toast.error(
+        missingStudySchema(error) ? "Study spaces are waiting for database setup." : error.message,
+      ),
   });
 }
 
@@ -24,6 +31,7 @@ export const spacesQuery = queryOptions({
   queryFn: async () =>
     resultData(await supabase.from("study_spaces").select("*").order("created_at")),
   staleTime: 30_000,
+  retry: (attempt, error) => attempt < 2 && !missingStudySchema(error),
 });
 
 export const studyItemsQuery = (spaceId: string) =>
@@ -35,23 +43,13 @@ export const studyItemsQuery = (spaceId: string) =>
       ),
     enabled: Boolean(spaceId),
     staleTime: 30_000,
+    retry: (attempt, error) => attempt < 2 && !missingStudySchema(error),
   });
 
-export const libraryQuery = queryOptions({
-  queryKey: ["library_entries"],
-  queryFn: async () =>
-    resultData(
-      await supabase.from("library_entries").select("*").order("created_at", { ascending: false }),
-    ),
-});
-
-export const inboxQuery = queryOptions({
-  queryKey: ["capture_inbox"],
-  queryFn: async () =>
-    resultData(
-      await supabase.from("capture_inbox").select("*").order("created_at", { ascending: false }),
-    ),
-});
+export function missingStudySchema(error: unknown) {
+  if (!error || typeof error !== "object" || !("code" in error)) return false;
+  return ["PGRST205", "PGRST202", "42P01", "42883"].includes(String(error.code));
+}
 
 export function httpLink(input: string): string | null {
   try {

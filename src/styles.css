@@ -804,7 +804,6 @@ html.theme-daydream .dashboard-stat {
    recomposed into genuinely different workspaces. */
 .dashboard-widget-layout { display:grid; gap:1.1rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .dashboard-widget-layout > [data-widget] { min-width:0; }
-.dashboard-widget-layout > [data-widget="quickadd"],
 .dashboard-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; }
 
 /* Paper & Ink reads like a continuous journal / contents register. */
@@ -825,7 +824,6 @@ html.theme-paper-ink .dashboard-widget-heading {
 html.theme-paper-ink .dashboard-widget-heading .overline-label {
   font-size:.78rem; letter-spacing:.1em;
 }
-html.theme-paper-ink .dashboard-widget-layout > [data-widget="quickadd"] { order:-1; }
 html.theme-paper-ink .dashboard-ledger-stats { border-top:1px solid var(--foreground); border-bottom:3px double var(--foreground); }
 html.theme-paper-ink .dashboard-ledger-stats > div { border-right:1px solid var(--border); }
 html.theme-paper-ink .dashboard-ledger-stats > div:last-child { border:0; }
@@ -836,7 +834,6 @@ html.theme-nocturne .dashboard-widget-layout {
 }
 html.theme-nocturne .dashboard-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; grid-row:1; }
 html.theme-nocturne .dashboard-widget-layout > [data-widget="today"] { grid-column:span 7; grid-row:2; }
-html.theme-nocturne .dashboard-widget-layout > [data-widget="quickadd"] { grid-column:span 5; grid-row:2; }
 html.theme-nocturne .dashboard-widget-layout > [data-widget="upcoming"] { grid-column:span 5; grid-row:3; }
 html.theme-nocturne .dashboard-widget-layout > [data-widget="exams"] { grid-column:span 4; grid-row:3; }
 html.theme-nocturne .dashboard-widget-layout > [data-widget="overdue"] { grid-column:span 3; grid-row:3; }
@@ -851,7 +848,6 @@ html.theme-nocturne .dashboard-widget-layout > [data-widget] { padding:1.25rem; 
 html.theme-daydream .dashboard-widget-layout {
   grid-template-columns:repeat(12,minmax(0,1fr)); gap:1.15rem;
 }
-html.theme-daydream .dashboard-widget-layout > [data-widget="quickadd"] { grid-column:1 / -1; grid-row:1; }
 html.theme-daydream .dashboard-widget-layout > [data-widget="today"] { grid-column:span 7; grid-row:2; }
 html.theme-daydream .dashboard-widget-layout > [data-widget="workload"] { grid-column:span 5; grid-row:2; }
 html.theme-daydream .dashboard-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; grid-row:3; }
@@ -875,7 +871,6 @@ html.theme-daydream .dashboard-widget-layout > [data-widget="calendar"] { border
   html.theme-daydream .dashboard-widget-layout > [data-widget] { grid-column:span 1 !important; grid-row:auto !important; }
   html.theme-nocturne .dashboard-widget-layout > [data-widget="calendar"],
   html.theme-nocturne .dashboard-widget-layout > [data-widget="ai"],
-  html.theme-daydream .dashboard-widget-layout > [data-widget="quickadd"],
   html.theme-daydream .dashboard-widget-layout > [data-widget="calendar"] { grid-column:1 / -1 !important; }
 }
 @media (max-width: 620px) {
@@ -1171,7 +1166,6 @@ html.theme-ember-aurora textarea { font-family:var(--font-sans); }
   grid-column:auto !important;
   grid-row:auto !important;
 }
-.dashboard-customize-layout > [data-widget="quickadd"],
 .dashboard-customize-layout > [data-widget="calendar"] {
   grid-column:1 / -1 !important;
 }
@@ -1187,7 +1181,6 @@ html.theme-ember-aurora textarea { font-family:var(--font-sans); }
 .evergreen-agenda-column,.evergreen-planning-column { display:flex; flex-direction:column; gap:1.15rem; min-width:0; }
 html.theme-evergreen .evergreen-editorial-layout .dashboard-widget { border-radius:1.25rem; }
 html.theme-evergreen .evergreen-agenda-column [data-widget="today"] { padding:1.35rem; }
-html.theme-evergreen .evergreen-planning-column [data-widget="quickadd"] { border-top:3px solid var(--primary); }
 
 .paper-register-layout {
   display:grid; grid-template-columns:minmax(12rem,.55fr) minmax(0,2fr);
@@ -1210,14 +1203,12 @@ html.theme-evergreen .evergreen-planning-column [data-widget="quickadd"] { borde
 .paper-register-reference .dashboard-widget { background:transparent; box-shadow:none; border:0; padding:.5rem; }
 
 .daydream-canvas { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:1rem; align-items:start; }
-.daydream-canvas>[data-widget="quickadd"] { grid-column:1/-1; transform:rotate(-.35deg); }
 .daydream-feature-pair { grid-column:1/8; display:grid; grid-template-columns:1.2fr .8fr; gap:1rem; align-items:stretch; }
 .daydream-feature-pair>[data-widget="today"] { min-height:20rem; }
 .daydream-calendar-stage { grid-column:1/9; grid-row:3; }
 .daydream-side-stack { grid-column:9/-1; grid-row:2/4; display:flex; flex-direction:column; gap:1rem; }
 .daydream-bottom-row { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
 html.theme-daydream .daydream-canvas .dashboard-widget { border-radius:1.5rem; box-shadow:0 12px 28px -22px oklch(.3 .1 300 / 40%); }
-html.theme-daydream .daydream-canvas>[data-widget="quickadd"] { background:linear-gradient(110deg,var(--card),color-mix(in oklab,var(--primary) 10%,var(--card))); }
 html.theme-daydream .daydream-feature-pair>[data-widget="today"] { transform:rotate(-.6deg); }
 html.theme-daydream .daydream-side-stack>[data-widget="exams"] { transform:rotate(.7deg); }
 .daydream-extras { grid-column:1/-1; }
@@ -1228,7 +1219,6 @@ html.theme-daydream .daydream-side-stack>[data-widget="exams"] { transform:rotat
 .ember-aurora-lower { grid-column:1/-1; display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:1rem; }
 html.theme-ember-aurora .ember-aurora-workspace .dashboard-widget { border-radius:1.35rem; box-shadow:var(--shadow-card); }
 html.theme-ember-aurora .ember-aurora-primary [data-widget="calendar"] { transform:translateY(-.15rem); }
-html.theme-ember-aurora .ember-aurora-float-stack [data-widget="quickadd"] { border:1px solid color-mix(in oklab,var(--primary) 35%,var(--border)); }
 .ember-aurora-extras { grid-column:1/-1; }
 
 .nocturne-widget-grid {
@@ -1240,7 +1230,6 @@ html.theme-ember-aurora .ember-aurora-float-stack [data-widget="quickadd"] { bor
 .nocturne-widget-grid > [data-widget] { min-width:0; }
 .nocturne-widget-grid > [data-widget="upcoming"],
 .nocturne-widget-grid > [data-widget="exams"],
-.nocturne-widget-grid > [data-widget="quickadd"],
 .nocturne-widget-grid > [data-widget="calendar"],
 .nocturne-widget-grid > [data-widget="ai"] { grid-column:1 / -1; }
 /* The assignment and exam registers are intentionally panoramic below the console.
@@ -1428,13 +1417,11 @@ html.theme-evergreen .evergreen-widget-layout > .dashboard-widget {
 html.theme-evergreen .evergreen-widget-layout > [data-widget="today"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="calendar"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="upcoming"] { grid-column:1; }
-html.theme-evergreen .evergreen-widget-layout > [data-widget="quickadd"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="workload"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="overdue"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="exams"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="courses"],
 html.theme-evergreen .evergreen-widget-layout > [data-widget="ai"] { grid-column:2; }
-html.theme-evergreen .evergreen-widget-layout > [data-widget="quickadd"] { background:linear-gradient(135deg,oklch(.91 .045 115),var(--card)) !important; }
 html.theme-evergreen .evergreen-widget-layout .dashboard-widget-heading {
   color:color-mix(in oklab,var(--foreground) 82%,oklch(.38 .08 145));
   letter-spacing:.12em;
@@ -1455,8 +1442,7 @@ html.theme-paper-ink .paper-widget-layout > .dashboard-widget {
   border-radius:0 !important; background:transparent !important;
   box-shadow:none !important;
 }
-html.theme-paper-ink .paper-widget-layout > [data-widget="calendar"],
-html.theme-paper-ink .paper-widget-layout > [data-widget="quickadd"] { display:block; }
+html.theme-paper-ink .paper-widget-layout > [data-widget="calendar"] { display:block; }
 html.theme-paper-ink .paper-widget-layout .dashboard-widget-heading {
   margin:0 !important; padding:.2rem 0 0 !important;
   border:0 !important; color:var(--foreground);
@@ -1495,7 +1481,6 @@ html.theme-nocturne .nocturne-widget-grid > .dashboard-widget::after {
   opacity:.6; pointer-events:none;
 }
 html.theme-nocturne .nocturne-widget-grid > [data-widget="calendar"],
-html.theme-nocturne .nocturne-widget-grid > [data-widget="quickadd"],
 html.theme-nocturne .nocturne-widget-grid > [data-widget="ai"] { grid-column:1 / -1; }
 html.theme-nocturne .nocturne-widget-grid > [data-widget="today"],
 html.theme-nocturne .nocturne-widget-grid > [data-widget="upcoming"],
@@ -1533,7 +1518,6 @@ html.theme-daydream .daydream-widget-layout > .dashboard-widget {
   color:oklch(.28 .045 300) !important;
   box-shadow:0 12px 28px -20px oklch(.38 .08 300 / 35%) !important;
 }
-html.theme-daydream .daydream-widget-layout > [data-widget="quickadd"],
 html.theme-daydream .daydream-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; }
 html.theme-daydream .daydream-widget-layout > [data-widget="today"],
 html.theme-daydream .daydream-widget-layout > [data-widget="upcoming"] { grid-column:span 7; }
@@ -1573,8 +1557,7 @@ html.theme-ember-aurora .ember-widget-layout > .dashboard-widget {
   box-shadow:0 18px 48px -34px oklch(.25 .08 300 / 48%),inset 0 1px oklch(1 0 0 / 38%) !important;
   backdrop-filter:blur(18px);
 }
-html.theme-ember-aurora .ember-widget-layout > [data-widget="calendar"],
-html.theme-ember-aurora .ember-widget-layout > [data-widget="quickadd"] { grid-column:1 / -1; }
+html.theme-ember-aurora .ember-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; }
 html.theme-ember-aurora .ember-widget-layout > [data-widget="today"],
 html.theme-ember-aurora .ember-widget-layout > [data-widget="upcoming"] { grid-column:span 1; }
 html.theme-ember-aurora .ember-widget-layout > [data-widget="workload"],
@@ -1598,10 +1581,8 @@ html.theme-ember-aurora .ember-widget-layout .bg-muted\/50 { background:color-mi
   html.theme-nocturne .nocturne-widget-grid > .dashboard-widget,
   html.theme-daydream .daydream-widget-layout > .dashboard-widget { grid-column:span 1; }
   html.theme-nocturne .nocturne-widget-grid > [data-widget="calendar"],
-  html.theme-nocturne .nocturne-widget-grid > [data-widget="quickadd"],
   html.theme-nocturne .nocturne-widget-grid > [data-widget="ai"],
-  html.theme-daydream .daydream-widget-layout > [data-widget="calendar"],
-  html.theme-daydream .daydream-widget-layout > [data-widget="quickadd"] { grid-column:1 / -1; }
+  html.theme-daydream .daydream-widget-layout > [data-widget="calendar"] { grid-column:1 / -1; }
 }
 @media(max-width:600px) {
   html.theme-evergreen .evergreen-widget-layout,
@@ -1986,7 +1967,6 @@ html.theme-neutral .dashboard-widget {
   border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--card) !important;
   box-shadow: var(--pace-card-shadow) !important;
 }
-html.theme-neutral .dashboard-widget[data-widget="quickadd"],
 html.theme-neutral .dashboard-widget[data-widget="calendar"] { grid-column: 1 / -1; }
 html.theme-neutral .dashboard-widget > .dashboard-widget-heading {
   margin-bottom: .9rem; padding-bottom: .7rem;
@@ -2025,7 +2005,6 @@ html.theme-neutral form > section { border-radius: var(--pace-card-radius); }
   html.theme-neutral .dashboard-composition,
   html.theme-neutral .dashboard-customize-layout { grid-template-columns: minmax(0, 1fr); }
   html.theme-neutral .dashboard-widget,
-  html.theme-neutral .dashboard-widget[data-widget="quickadd"],
   html.theme-neutral .dashboard-widget[data-widget="calendar"] { grid-column: 1 / -1; }
   html.theme-neutral .dashboard-gauge-strip { width: 100%; }
   html.theme-neutral .page-intro { align-items: flex-start; }
@@ -2068,6 +2047,16 @@ html.theme-neutral .dashboard-stat .text-destructive {
   }
 }
 
+
+/* The rail remains scrollable on short windows without a separate scrollbar track. */
+.app-sidebar,
+.app-sidebar nav {
+  scrollbar-width: none;
+}
+.app-sidebar::-webkit-scrollbar,
+.app-sidebar nav::-webkit-scrollbar {
+  display: none;
+}
 
 /* Dashboard summary: keep the two metric groups close and make their units explicit. */
 html.theme-neutral .dashboard-heading {
@@ -2280,7 +2269,6 @@ html.theme-neutral .dashboard-customize-layout > [data-widget] {
   grid-column: span 6 !important;
   min-width: 0;
 }
-html.theme-neutral .dashboard-customize-layout > [data-widget="quickadd"],
 html.theme-neutral .dashboard-customize-layout > [data-widget="calendar"] {
   grid-column: 1 / -1 !important;
 }

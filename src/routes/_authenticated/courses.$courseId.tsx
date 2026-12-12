@@ -1,4 +1,3 @@
-import { LibraryEntries } from "@/components/library-entries";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Archive, Pencil, Plus, Trash2 } from "lucide-react";
@@ -113,9 +112,6 @@ function CoursePage() {
               <Textarea rows={6} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Grading policy, office hours, anything…" />
               <Button size="sm" className="mt-2" disabled={notes === (course.notes ?? "")} onClick={async () => { await save.mutateAsync({ id: course.id, notes }); toast.success("Notes saved"); }}>Save notes</Button>
             </div>
-          </Section>
-          <Section title="Resources">
-            <LibraryEntries courseId={course.id} />
           </Section>
         </div>
       </div>

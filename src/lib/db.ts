@@ -188,14 +188,39 @@ export async function cloudTaskDrafts(text: string, today: string) {
   return data.drafts;
 }
 
+export const savedCapturesQuery = queryOptions({
+  queryKey: ["capture_inbox"],
+  queryFn: async () => {
+    const result = await supabase.from("capture_inbox").select("id,text").order("created_at", { ascending: false }).limit(50);
+    if (result.error?.code === "PGRST205" || result.error?.code === "42P01") return null;
+    return unwrap(result);
+  },
+});
+
+export async function saveCapture(text: string) {
+  unwrap(await supabase.from("capture_inbox").insert({ text }));
+}
+
+export async function discardSavedCapture(id: string) {
+  unwrap(await supabase.from("capture_inbox").delete().eq("id", id));
+}
+
+export class CanvasRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function requestCanvas<T>(body: { action?: string; token?: string; courseId?: string }) {
   const { data, error } = await supabase.functions.invoke<T>("canvas-preview", { body });
   if (!error && data) return data;
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
     const payload = await response.json().catch(() => null);
-    if (typeof payload?.error === "string") throw new Error(payload.error);
-    if (response.status === 404) throw new Error("Ask your Pace admin to deploy the Canvas preview function.");
+    if (response.status === 404 && (body.action === "status" || typeof payload?.error !== "string")) {
+      throw new CanvasRequestError("Canvas needs its Edge Function deployed to this Pace project.", 404);
+    }
+    if (typeof payload?.error === "string") throw new CanvasRequestError(payload.error, response.status);
   }
   throw new Error("Couldn’t load Canvas. Try again.");
 }

@@ -3,7 +3,6 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { getSavedStyle, type VisualStyle } from "@/lib/theme";
 import { addDays, format, startOfDay } from "date-fns";
 import { ArrowDown, ArrowUp, Check, Eye, EyeOff, GripVertical, Plus, Settings2 } from "lucide-react";
-import { toast } from "sonner";
 import { colorVar, useCourses, useTodayFocusSessions, useProfile, useSave, useTasks, type Course, type Task } from "@/lib/db";
 import { calendarDays, dateKeyInTimeZone, hourInTimeZone, parsePlanned, isForToday, isOverdue, isUpcoming, todayProgress, toDateKey, uniqueDeadlineTasks, weeklyWorkload } from "@/lib/task-utils";
 import { CalendarTask } from "@/components/calendar-task";
@@ -12,8 +11,6 @@ import { TaskRow } from "@/components/task-row";
 import { LazyTaskDialog } from "@/components/lazy-task-dialog";
 import { CourseIcon } from "@/components/course-icon";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { QueryState } from "@/components/query-state";
 import { AiQuickAdd } from "@/components/ai-quick-add";
@@ -25,7 +22,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 export const WIDGETS: Record<string, { label: string; wide?: boolean }> = {
-  quickadd: { label: "Quick capture", wide: true },
   today: { label: "Today" },
   overdue: { label: "Overdue" },
   upcoming: { label: "Upcoming assignments" },
@@ -52,7 +48,7 @@ function Dashboard() {
   const [visualStyle] = useState<VisualStyle>(() => getSavedStyle());
   const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
 
-  const savedLayout = ((profile?.dashboard_widgets as string[] | undefined) ?? []).filter((k) => WIDGETS[k]);
+  const savedLayout = ((profile?.dashboard_widgets as string[] | undefined) ?? []).filter((key) => Object.hasOwn(WIDGETS, key));
   // AI Quick Add is a core Pace action: keep it visible and first for every account.
   const layout = ["ai", ...savedLayout.filter((key) => key !== "ai")];
   const hidden = Object.keys(WIDGETS).filter((k) => !layout.includes(k));
@@ -144,7 +140,7 @@ function Dashboard() {
               key={key}
               data-widget={key}
               style={
-                (key === "ai" || (visualStyle === "nocturne" && ["upcoming", "exams", "quickadd", "calendar"].includes(key)))
+                (key === "ai" || (visualStyle === "nocturne" && ["upcoming", "exams", "calendar"].includes(key)))
                   ? { gridColumn: "1 / -1" }
                   : undefined
               }
@@ -256,7 +252,6 @@ function PaperEditionDashboard({ ctx }: { ctx: Ctx }) {
         <div className="paper-edition-column"><span className="paper-edition-label">TODAY'S REGISTER</span>{today.length ? today.slice(0,5).map(t=><button className="paper-edition-line" key={t.id} onClick={()=>ctx.onOpen(t)}><span>{t.title}</span><small>{ctx.courseMap.get(t.course_id ?? "")?.code ?? "PERSONAL"}</small></button>) : <p className="paper-edition-empty">No planned work today.</p>}</div>
         <div className="paper-edition-column"><span className="paper-edition-label">COMING UP</span>{next.slice(0,5).map(t=><button className="paper-edition-line" key={t.id} onClick={()=>ctx.onOpen(t)}><span>{t.title}</span><small>{t.due_at ? format(new Date(t.due_at),"MMM d") : "UNDATED"}</small></button>)}{!next.length&&<p className="paper-edition-empty">No upcoming deadlines.</p>}</div>
       </div>
-      <div className="paper-edition-footer"><span>QUICK NOTE</span><QuickCapture /><span>END OF BRIEFING</span></div>
     </section>
   );
 }
@@ -276,7 +271,6 @@ function DaydreamDashboard({ ctx }: { ctx: Ctx }) {
       <div className="daydream-welcome"><div><span className="daydream-sticker">TODAY'S PROGRESS</span><h2>Make today<br/><em>count.</em></h2><p>Your week is yours to shape. Pick a starting point and build some momentum.</p></div><div className="daydream-progress-orbit"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48"/><circle className="daydream-progress-ring" cx="60" cy="60" r="48" style={{strokeDasharray:`${pct/100*302} 302`}}/></svg><strong>{pct}%</strong><span>completed today</span></div></div>
       <div className="daydream-week"><div className="daydream-section-title"><span>YOUR WEEK, IN COLOR</span><small>7 DAY VIEW</small></div><div className="daydream-day-row">{days.map((day,i)=>{const count=open.filter(t=>t.due_at&&dateKeyInTimeZone(new Date(t.due_at),ctx.timeZone)===toDateKey(day)).length;return <div className={cn("daydream-day",i===0&&"is-today")} key={day.toISOString()}><small>{format(day,"EEE")}</small><strong>{format(day,"d")}</strong><i style={{transform:`scaleX(${Math.min(1,count/4)})`}}/><span>{count||"—"}</span></div>})}</div></div>
       <div className="daydream-board"><div className="daydream-board-main"><div className="daydream-section-title"><span>START HERE</span><small>{today.length} ON YOUR LIST</small></div>{today.length?today.slice(0,4).map((t,i)=><button key={t.id} className={`daydream-task-card daydream-task-${i%4}`} onClick={()=>ctx.onOpen(t)}><span>{ctx.courseMap.get(t.course_id??"")?.code??"PERSONAL"}</span><strong>{t.title}</strong><small>Open task ↗</small></button>):<div className="daydream-empty">Your slate is clear. Add something you want to make progress on.</div>}</div><aside className="daydream-next"><div className="daydream-section-title"><span>ON THE HORIZON</span></div>{upcoming.slice(0,5).map(t=><button key={t.id} onClick={()=>ctx.onOpen(t)}><span>{t.due_at?format(new Date(t.due_at),"MMM d"):"Anytime"}</span><strong>{t.title}</strong></button>)}{!upcoming.length&&<p>Nothing due soon. Enjoy the breathing room.</p>}</aside></div>
-      <div className="daydream-capture"><span>DON'T LOSE THE IDEA</span><QuickCapture /></div>
     </section>
   );
 }
@@ -295,7 +289,7 @@ function EmberAuroraDashboard({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="ember-aurora-layout">
         <main className="ember-aurora-timeline"><div className="ember-aurora-heading"><span>THE NEXT FEW STEPS</span><small>YOUR TIMELINE</small></div>{upcoming.length?upcoming.map((t,i)=><button className="ember-timeline-item" key={t.id} onClick={()=>ctx.onOpen(t)}><i/><time>{t.due_at?format(new Date(t.due_at),"MMM d · h:mm a"):"FLEXIBLE"}</time><strong>{t.title}</strong><small>{ctx.courseMap.get(t.course_id??"")?.name??"Personal work"}</small></button>):<p className="ember-aurora-empty">Your timeline is open. Add a task whenever you're ready.</p>}</main>
-        <aside className="ember-aurora-side"><div className="ember-aurora-glass-card"><span>ACTIVE COURSES</span><strong>{ctx.courses.filter(c=>!c.archived).length.toString().padStart(2,"0")}</strong><div className="ember-course-cloud">{ctx.courses.filter(c=>!c.archived).slice(0,6).map(course=><span key={course.id}>{course.code||course.name}</span>)}</div></div><div className="ember-aurora-glass-card"><span>TODAY'S FOCUS</span><strong>{today.length.toString().padStart(2,"0")}</strong><p>{today[0]?.title??"A little room to get ahead."}</p></div><div className="ember-aurora-quick"><span>CAPTURE A THOUGHT</span><QuickCapture /></div></aside>
+        <aside className="ember-aurora-side"><div className="ember-aurora-glass-card"><span>ACTIVE COURSES</span><strong>{ctx.courses.filter(c=>!c.archived).length.toString().padStart(2,"0")}</strong><div className="ember-course-cloud">{ctx.courses.filter(c=>!c.archived).slice(0,6).map(course=><span key={course.id}>{course.code||course.name}</span>)}</div></div><div className="ember-aurora-glass-card"><span>TODAY'S FOCUS</span><strong>{today.length.toString().padStart(2,"0")}</strong><p>{today[0]?.title??"A little room to get ahead."}</p></div></aside>
       </div>
     </section>
   );
@@ -401,37 +395,12 @@ function Widget({ id, ...ctx }: { id: string } & Ctx) {
     case "overdue": return <TaskList items={tasks.filter((t) => isOverdue(t))} ctx={ctx} empty="No overdue work. Nice." />;
     case "upcoming": return <TaskList items={uniqueDeadlineTasks(tasks).filter((t) => isUpcoming(t, 7, new Date(), ctx.timeZone) && !["exam", "quiz"].includes(t.task_type))} ctx={ctx} empty="No deadlines in the next 7 days." />;
     case "exams": return <TaskList items={uniqueDeadlineTasks(tasks).filter((t) => isUpcoming(t, 30, new Date(), ctx.timeZone) && ["exam", "quiz"].includes(t.task_type))} ctx={ctx} empty="No exams in the next 30 days." />;
-    case "quickadd": return <QuickCapture />;
     case "workload": return <Workload {...ctx} />;
     case "calendar": return <WeekStrip {...ctx} />;
     case "courses": return <RecentCourses courses={ctx.courses} />;
-    case "ai": return <><AiQuickAdd /><Link className="mt-3 inline-block text-sm text-primary underline underline-offset-4" to="/study">Open the capture inbox</Link></>;
+    case "ai": return <AiQuickAdd />;
     default: return null;
   }
-}
-
-function QuickCapture() {
-  const save = useSave("tasks");
-  const [title, setTitle] = useState("");
-  const [when, setWhen] = useState<"today" | "none">("today");
-  return (
-    <form className="flex flex-col gap-2 sm:flex-row" onSubmit={async (e) => {
-      e.preventDefault();
-      if (!title.trim()) return;
-      await save.mutateAsync({ title: title.trim().slice(0, 300), planned_date: when === "today" ? toDateKey(new Date()) : null });
-      setTitle("");
-      toast.success("Captured");
-    }}>
-      <Input placeholder="Write it down before you forget…" value={title} onChange={(e) => setTitle(e.target.value)} className="h-11 rounded-xl" />
-      <div className="flex gap-2">
-        <Select value={when} onValueChange={(value) => setWhen(value as "today" | "none")}>
-          <SelectTrigger className="h-11 w-40 rounded-xl"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="today">Work on today</SelectItem><SelectItem value="none">No date</SelectItem></SelectContent>
-        </Select>
-        <Button type="submit" className="h-11 rounded-xl">Add</Button>
-      </div>
-    </form>
-  );
 }
 
 function Workload({ tasks, weekStartsOn, fallback, timeZone }: Ctx) {

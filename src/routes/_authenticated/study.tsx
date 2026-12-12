@@ -1,6 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CaptureInbox } from "@/components/capture-inbox";
-import { LibraryEntries } from "@/components/library-entries";
 import { StudyPlan } from "@/components/study-plan";
 
 export const Route = createFileRoute("/_authenticated/study")({
@@ -16,7 +14,7 @@ function StudyTools() {
         <div>
           <h1>Study tools</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Capture tasks, plan your work, and keep resources close.
+            Plan today’s work and see what’s coming up this week.
           </p>
         </div>
         <div className="flex flex-wrap gap-3 text-sm font-medium text-primary underline-offset-4">
@@ -28,16 +26,7 @@ function StudyTools() {
           </Link>
         </div>
       </header>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <CaptureInbox />
-        <div className="space-y-4">
-          <StudyPlan />
-          <section className="page-section p-4 sm:p-5">
-            <h2 className="mb-2 text-lg font-semibold">Knowledge library</h2>
-            <LibraryEntries />
-          </section>
-        </div>
-      </div>
+      <StudyPlan />
     </div>
   );
 }

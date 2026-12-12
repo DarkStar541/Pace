@@ -13,6 +13,7 @@ export type CanvasSnapshot = {
 export type CanvasConnection = {
   state: "connected" | "retrying" | "reconnect";
   fetchedAt: string;
+  nextRefreshAt?: string;
   snapshot: CanvasSnapshot;
 };
 const encoder = new TextEncoder();

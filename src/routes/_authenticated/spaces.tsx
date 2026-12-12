@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useProfile } from "@/lib/db";
 import {
   httpLink,
+  missingStudySchema,
   resultData,
   spacesQuery,
   studyItemsQuery,
@@ -52,7 +53,7 @@ function StudySpaces() {
       {spaces.isLoading ? (
         <QueryState loading loadingLabel="Loading study spaces…" />
       ) : spaces.error ? (
-        <QueryState error={spaces.error} onRetry={() => void spaces.refetch()} />
+        <SpaceLoadError error={spaces.error} onRetry={() => void spaces.refetch()} />
       ) : (
         <>
           <div className="mb-6 grid gap-3 md:grid-cols-2">
@@ -130,6 +131,21 @@ function StudySpaces() {
         </>
       )}
     </div>
+  );
+}
+
+function SpaceLoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  if (!missingStudySchema(error)) return <QueryState error={error} onRetry={onRetry} />;
+  return (
+    <section className="page-section space-y-2 p-4 sm:p-5" role="status">
+      <p className="font-medium">Study spaces are waiting for setup</p>
+      <p className="text-sm text-muted-foreground">
+        A Pace admin needs to apply the Study Spaces migration to the hosted database.
+      </p>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        Check again
+      </Button>
+    </section>
   );
 }
 
@@ -422,7 +438,7 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
       {items.isLoading ? (
         <QueryState loading loadingLabel="Loading shared items…" />
       ) : items.error ? (
-        <QueryState error={items.error} onRetry={() => void items.refetch()} />
+        <SpaceLoadError error={items.error} onRetry={() => void items.refetch()} />
       ) : items.data?.length ? (
         <ul className="divide-y divide-border">
           {items.data.map((item) => {
