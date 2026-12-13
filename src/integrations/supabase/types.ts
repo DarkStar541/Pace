@@ -14,42 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      browser_push_subscriptions: {
-        Row: { user_id: string; endpoint: string; p256dh: string; auth_key: string; last_sent: string | null }
-        Insert: { endpoint: string; p256dh: string; auth_key: string }
-        Update: never
-        Relationships: []
-      }
-      study_spaces: {
-        Row: { id: string; title: string; owner_id: string; created_at: string }
-        Insert: never
-        Update: { title: string }
-        Relationships: []
-      }
-      study_space_members: {
-        Row: { space_id: string; user_id: string }
-        Insert: never
-        Update: never
-        Relationships: []
-      }
-      study_items: {
-        Row: { id: string; space_id: string; author_id: string | null; kind: "task" | "resource"; title: string; due_date: string | null; url: string | null; done: boolean; created_at: string }
-        Insert: { space_id: string; kind: "task" | "resource"; title: string; due_date?: string | null; url?: string | null }
-        Update: { done: boolean }
-        Relationships: []
-      }
-      library_entries: {
-        Row: { id: string; user_id: string; course_id: string | null; title: string; notes: string; url: string | null; file_path: string | null; file_name: string | null; created_at: string }
-        Insert: { course_id?: string | null; title: string; notes?: string; url?: string | null; file_path?: string | null; file_name?: string | null }
-        Update: { title?: string; notes?: string; url?: string | null }
-        Relationships: []
-      }
-      capture_inbox: {
-        Row: { id: string; user_id: string; text: string; created_at: string }
-        Insert: { text: string }
-        Update: never
-        Relationships: []
-      }
       ai_quick_add_rate_limits: {
         Row: {
           request_count: number
@@ -69,11 +33,70 @@ export type Database = {
         }
         Relationships: []
       }
+      canvas_connections: {
+        Row: {
+          attempted_at: string
+          encrypted_token: string | null
+          fetched_at: string
+          lease_id: string | null
+          lease_until: string | null
+          next_refresh_at: string
+          origin: string
+          snapshot: NonNullable<Json>
+          state: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          encrypted_token?: string | null
+          fetched_at: string
+          lease_id?: string | null
+          lease_until?: string | null
+          next_refresh_at: string
+          origin: string
+          snapshot: NonNullable<Json>
+          state?: string
+          user_id: string
+        }
+        Update: {
+          attempted_at?: string
+          encrypted_token?: string | null
+          fetched_at?: string
+          lease_id?: string | null
+          lease_until?: string | null
+          next_refresh_at?: string
+          origin?: string
+          snapshot?: NonNullable<Json>
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      canvas_preview_rate_limits: {
+        Row: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          request_count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
-          canvas_ref: string | null
           aliases: string[]
           archived: boolean
+          canvas_ref: string | null
           code: string | null
           color: string
           created_at: string
@@ -90,9 +113,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          canvas_ref?: string | null
           aliases?: string[]
           archived?: boolean
+          canvas_ref?: string | null
           code?: string | null
           color?: string
           created_at?: string
@@ -108,9 +131,9 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          canvas_ref?: string | null
           aliases?: string[]
           archived?: boolean
+          canvas_ref?: string | null
           code?: string | null
           color?: string
           created_at?: string
@@ -124,6 +147,34 @@ export type Database = {
           teacher?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      feedback_submissions: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          id: string
+          title: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          description: string
+          id: string
+          title: string
+          user_id?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          title?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -333,6 +384,124 @@ export type Database = {
           },
         ]
       }
+      study_items: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          done: boolean
+          due_date: string | null
+          id: string
+          kind: string
+          space_id: string
+          title: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          kind: string
+          space_id: string
+          title: string
+          url?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          kind?: string
+          space_id?: string
+          title?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_items_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_space_invites: {
+        Row: {
+          code: string
+          expires_at: string
+          space_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          expires_at?: string
+          space_id: string
+        }
+        Update: {
+          code?: string
+          expires_at?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_space_invites_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_space_members: {
+        Row: {
+          space_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          space_id: string
+          user_id: string
+        }
+        Update: {
+          space_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_space_members_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_spaces: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       subtasks: {
         Row: {
           created_at: string
@@ -478,28 +647,58 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      pace_submit_feedback: {
-        Args: { p_submission_id: string; p_category: string; p_title: string; p_description: string }
-        Returns: string
-      }
-      pace_import_canvas_course: {
-        Args: { p_source: string; p_course: Json; p_assignments: Json; p_existing_course?: string }
-        Returns: number
-      }
-      pace_set_task_completion: { Args: { p_task: string; p_done: boolean; p_has_next: boolean; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
-      pace_skip_task_occurrence: { Args: { p_task: string; p_next_due: string | null; p_next_planned: string | null }; Returns: undefined }
-      pace_create_space: { Args: { p_title: string }; Returns: string }
-      pace_invite_to_space: { Args: { p_space: string }; Returns: string }
-      pace_join_space: { Args: { p_code: string }; Returns: string }
-      pace_remove_space_member: { Args: { p_space: string; p_member: string }; Returns: undefined }
-      pace_edit_study_item: { Args: { p_item: string; p_title: string; p_due: string | null; p_url: string | null }; Returns: undefined }
-      pace_revoke_space_invites: { Args: { p_space: string }; Returns: undefined }
-      pace_leave_space: { Args: { p_space: string }; Returns: undefined }
-
       consume_ai_quick_add_quota: {
         Args: { p_limit?: number; p_user_id: string; p_window_start: string }
         Returns: boolean
       }
+      pace_claim_canvas_refresh: {
+        Args: { p_origin: string; p_user_id?: string }
+        Returns: {
+          encrypted_token: string
+          lease_id: string
+          user_id: string
+        }[]
+      }
+      pace_consume_canvas_quota: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
+      pace_create_space: { Args: { p_title: string }; Returns: string }
+      pace_edit_study_item: {
+        Args: { p_due: string; p_item: string; p_title: string; p_url: string }
+        Returns: undefined
+      }
+      pace_import_canvas_course: {
+        Args: {
+          p_assignments: Json
+          p_course: Json
+          p_existing_course?: string
+          p_source: string
+        }
+        Returns: number
+      }
+      pace_invite_to_space: { Args: { p_space: string }; Returns: string }
+      pace_is_space_member: { Args: { p_space: string }; Returns: boolean }
+      pace_join_space: { Args: { p_code: string }; Returns: string }
+      pace_leave_space: { Args: { p_space: string }; Returns: undefined }
+      pace_remove_space_member: {
+        Args: { p_member: string; p_space: string }
+        Returns: undefined
+      }
+      pace_revoke_space_invites: {
+        Args: { p_space: string }
+        Returns: undefined
+      }
+      pace_submit_feedback: {
+        Args: {
+          p_category: string
+          p_description: string
+          p_submission_id: string
+          p_title: string
+        }
+        Returns: string
+      }
+      pace_valid_appearance: { Args: { value: Json }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
