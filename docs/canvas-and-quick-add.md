@@ -15,6 +15,7 @@ select
   to_regprocedure('public.pace_import_canvas_course(text,jsonb,jsonb,uuid)') is not null as canvas_import_ready,
   (to_regclass('public.canvas_connections') is not null and
     to_regprocedure('public.pace_claim_canvas_refresh(text,uuid)') is not null) as canvas_refresh_ready,
+  to_regprocedure('public.pace_consume_canvas_job(uuid)') is not null as canvas_scheduler_ready,
   to_regprocedure('public.pace_submit_feedback(uuid,text,text,text)') is not null as feedback_ready,
   exists (
     select 1 from information_schema.columns
@@ -30,6 +31,7 @@ select
 | `study_member_names_ready` | [0017_study_member_names.sql](../drizzle/migrations/0017_study_member_names.sql) |
 | `canvas_import_ready` | [0012_canvas_import.sql](../drizzle/migrations/0012_canvas_import.sql) |
 | `canvas_refresh_ready` | [0013_canvas_connections.sql](../drizzle/migrations/0013_canvas_connections.sql) |
+| `canvas_scheduler_ready` | [0018_canvas_scheduler.sql](../drizzle/migrations/0018_canvas_scheduler.sql) |
 | `feedback_ready` | [0015_feedback.sql](../drizzle/migrations/0015_feedback.sql) |
 | `appearance_ready` | [0016_appearance.sql](../drizzle/migrations/0016_appearance.sql) |
 
@@ -41,24 +43,20 @@ Saved captures now live inside Dashboard Quick Add. Their optional database stor
 
 ## Set up background Canvas refresh on a Mac
 
-Your Mac is just for setup. Lovable runs the hourly check in the cloud for both Windows and Mac users, even when their computers are off. Use your existing Pace project and database.
+Pace's published server runs the refresh for Windows and Mac users, even when their computers are off. This setup uses the existing Lovable project and database. Publishing the branch and running SQL do not use AI build credits.
 
-1. In Lovable, [run the database check above](#apply-the-database-files-in-lovable). If `canvas_import_ready` or `canvas_refresh_ready` says `false`, run the matching SQL file. Run `0012` before `0013` if you need both.
-2. In Lovable, open **More → Secrets**. Add any missing entries. Keep existing secret values, especially the token key, so saved connections can still be opened.
-   - `PACE_CANVAS_BASE_URL` is the school’s Canvas URL, such as `https://school.instructure.com`. Use just the base address.
-   - For `PACE_CANVAS_TOKEN_KEY`, press **Command + Space**, type **Terminal**, and press **Return**. Paste `openssl rand -base64 32 | pbcopy` and press **Return**. It copies a private value without printing it. Switch to Lovable and paste it into the value box for this secret, then save.
-   - For `PACE_CANVAS_SYNC_CRON_SECRET`, go back to Terminal and run `openssl rand -hex 32 | pbcopy`. Paste that second value into its own box in Lovable and save.
-3. Paste this instruction into the **Lovable project chat**. Put actual secret values only in **Secrets**.
+1. In Lovable, [run the database check above](#apply-the-database-files-in-lovable). If any of `canvas_import_ready`, `canvas_refresh_ready`, or `canvas_scheduler_ready` says `false`, run its matching SQL file in that order. Open each file, click **Raw**, copy it, and paste it into **More → Database → Manage → SQL editor**.
+2. In **More → Secrets**, add any missing values. Keep the existing token key so saved connections can still be opened.
+   - `PACE_CANVAS_BASE_URL` is the school’s Canvas address, such as `https://school.instructure.com`. Use just the base address.
+   - For `PACE_CANVAS_TOKEN_KEY`, press **Command + Space**, type **Terminal**, and press **Return**. Run `openssl rand -base64 32 | pbcopy`. Paste the copied value into the secret’s value box and save.
+3. When Lovable has synced the latest GitHub edits branch, click **Publish**. The Canvas preview and refresh now use Pace's published server routes.
+4. Back in **SQL editor**, copy and run [schedule-canvas-refresh.sql](../scripts/schedule-canvas-refresh.sql). It creates one hourly check at five minutes past the hour and returns its job ID. The SQL uses Pace's canonical published address, `https://paces.lovable.app`. A deployment using a different public address should update the URL before running the SQL.
+5. In Canvas, create a school-approved access token from **Account → Settings → Approved Integrations → New Access Token** if your school permits tokens. In the published Pace app, go to **Study tools → Import from Canvas**, paste the token, leave **Fetch automatically every six hours** checked, and click **Connect and fetch**.
+6. Write down **Last fetched** and close Pace. Reopen it after the first hourly check following **Next eligible refresh**, usually within about seven hours. A newer **Last fetched** before you click **Refresh now** confirms the server refreshed your saved preview while Pace was closed.
 
-   > Deploy the existing `canvas-preview` Supabase Edge Function from `supabase/functions/canvas-preview/`, including its local helper files, to this Pace project's existing backend. Use its settings in `supabase/config.toml`. Create or update one hourly server-side Canvas sync workflow. Its step should POST to the existing backend’s `/functions/v1/canvas-preview?scheduled=1` endpoint with the `x-pace-cron-secret` header set to the server secret `PACE_CANVAS_SYNC_CRON_SECRET`. Treat a non-202 response as a failed run. Use the same deployed Edge Function as the Pace frontend.
+If Pace already has a Lovable Workflow or Job for Canvas, use one hourly scheduler. A legacy Lovable Job can still call the authenticated `/api/jobs/canvas-sync` route. The legacy Edge Function remains available for earlier app versions.
 
-   Find `canvas-preview` in **More → Database → Manage → Edge functions**. Find the hourly schedule in **More → Workflows → Workflow definitions**. If you still see “Ask your Pace admin to deploy the Canvas preview function,” check that `canvas-preview` was deployed to the same backend your Pace project uses, then choose **Check deployment** in Pace. [Lovable Workflows](https://docs.lovable.dev/features/workflows) · [Lovable Edge Functions](https://docs.lovable.dev/features/edge-functions)
-4. Open Canvas. If your school allows personal access tokens, go to **Account → Settings → Approved Integrations → New Access Token**. Create a short-lived token. Open the Pace preview, sign in, and go to **Study tools → Import from Canvas**. Paste your token into Pace, leave **Fetch automatically every six hours** checked, and click **Connect and fetch**. If Canvas hides the token button, ask your school’s Canvas administrator what access is permitted.
-5. Once the course preview works, click **Publish** in Lovable to start the schedule. Write down the time next to **Last fetched** on the Canvas page and close Pace. Come back after the next hourly workflow run following **Next eligible refresh**, usually within about seven hours. Look for a newer **Last fetched** before clicking **Refresh now**. In **More → Workflows**, a run marked **Schedule** shows that Lovable started the check. An HTTP `202` means the function accepted the check. A newer **Last fetched** confirms your account refreshed successfully.
-
-The six-hour interval starts at the last successful fetch. The hourly schedule picks up eligible connections, so one connection usually refreshes within about seven hours. The preview includes up to 12 active courses and 300 unsubmitted assignments per course. **Disconnect** clears the stored token and preview. Pace only creates tasks after you confirm an import. Existing tasks retain their edits. Scheduled runs consume Lovable Cloud credits.
-
-If the project already uses a legacy Lovable Job, keep one scheduler. The legacy job can call the existing `/api/jobs/canvas-sync` route. Its private Canvas secret must be available to the app server and Edge Function.
+The six-hour interval starts at the last successful fetch. The preview includes up to 12 active courses and 300 unsubmitted assignments per course. **Disconnect** clears the stored token and preview. Pace creates tasks after you confirm an import, and existing tasks retain their edits. Background runs use Lovable Cloud resources. [Lovable’s supported database extensions](https://docs.lovable.dev/features/database#supported-postgresql-extensions)
 
 ## Quick Add and the cloud model
 

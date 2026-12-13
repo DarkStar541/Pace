@@ -149,6 +149,10 @@ export const releases: {
         feature: "settings",
       },
       {
+        text: "Preview card styles and spacing in Appearance. Compact and Spacious now show a bigger difference in the dashboard and task rows.",
+        feature: "appearance",
+      },
+      {
         text: "Space owners see members’ Pace display names in Manage members.",
         feature: "spaces",
       },

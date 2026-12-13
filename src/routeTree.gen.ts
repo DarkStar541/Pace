@@ -26,6 +26,7 @@ import { Route as AuthenticatedSpacesRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedUpdatesRouteImport } from './routes/_authenticated/updates'
+import { Route as ApiCanvasRouteImport } from './routes/api/canvas'
 import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses.index'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as ApiJobsCanvasSyncRouteImport } from './routes/api/jobs/canvas-sync'
@@ -114,6 +115,11 @@ const AuthenticatedUpdatesRoute = AuthenticatedUpdatesRouteImport.update({
   path: '/updates',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiCanvasRoute = ApiCanvasRouteImport.update({
+  id: '/api/canvas',
+  path: '/api/canvas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedCoursesIndexRoute =
   AuthenticatedCoursesIndexRouteImport.update({
     id: '/courses/',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/study': typeof AuthenticatedStudyRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/updates': typeof AuthenticatedUpdatesRoute
+  '/api/canvas': typeof ApiCanvasRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/courses/': typeof AuthenticatedCoursesIndexRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/study': typeof AuthenticatedStudyRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/updates': typeof AuthenticatedUpdatesRoute
+  '/api/canvas': typeof ApiCanvasRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/courses': typeof AuthenticatedCoursesIndexRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/_authenticated/study': typeof AuthenticatedStudyRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/updates': typeof AuthenticatedUpdatesRoute
+  '/api/canvas': typeof ApiCanvasRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/_authenticated/courses/': typeof AuthenticatedCoursesIndexRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/study'
     | '/tasks'
     | '/updates'
+    | '/api/canvas'
     | '/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/courses/'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/study'
     | '/tasks'
     | '/updates'
+    | '/api/canvas'
     | '/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/courses'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/_authenticated/study'
     | '/_authenticated/tasks'
     | '/_authenticated/updates'
+    | '/api/canvas'
     | '/_authenticated/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/_authenticated/courses/'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiCanvasRoute: typeof ApiCanvasRoute
   ApiJobsCanvasSyncRoute: typeof ApiJobsCanvasSyncRoute
 }
 
@@ -394,6 +407,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUpdatesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/canvas': {
+      id: '/api/canvas'
+      path: '/api/canvas'
+      fullPath: '/api/canvas'
+      preLoaderRoute: typeof ApiCanvasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/courses/': {
       id: '/_authenticated/courses/'
       path: '/courses'
@@ -461,6 +481,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiCanvasRoute: ApiCanvasRoute,
   ApiJobsCanvasSyncRoute: ApiJobsCanvasSyncRoute,
 }
 export const routeTree = rootRouteImport

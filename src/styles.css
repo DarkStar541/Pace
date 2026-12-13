@@ -1859,9 +1859,12 @@ html.theme-neutral {
   --pace-control-radius: .55rem;
   --pace-card-border: var(--border);
   --pace-card-shadow: var(--shadow-card);
+  --pace-card-surface: var(--card);
   --pace-page-top: clamp(1.5rem, 3vw, 2.75rem);
   --pace-dashboard-gap: 1rem;
   --pace-widget-padding: 1.15rem;
+  --pace-panel-padding: clamp(1rem, 2vw, 1.25rem);
+  --pace-preview-row-gap: .65rem;
   --pace-nav-padding: .65rem .75rem;
   --pace-row-padding: .625rem;
   --pace-control-height-adjustment: 0px;
@@ -1926,8 +1929,8 @@ html.theme-neutral .page-intro .overline-label {
 html.theme-neutral .dashboard-heading {
   min-height: 0 !important; align-items: center !important;
   gap: 1.25rem; padding: 1.5rem 1.65rem !important;
-  border: 1px solid var(--border) !important; border-radius: var(--pace-hero-radius) !important;
-  color: var(--foreground) !important; background: var(--card) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-hero-radius) !important;
+  color: var(--foreground) !important; background: var(--pace-card-surface) !important;
   box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .dashboard-heading::after { display: none !important; }
@@ -1970,8 +1973,8 @@ html.theme-neutral .dashboard-customize-layout {
 }
 html.theme-neutral .dashboard-widget {
   grid-column: span 6; min-width: 0; overflow: hidden;
-  padding: var(--pace-widget-padding) !important; border: 1px solid var(--pace-card-border) !important;
-  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--card) !important;
+  padding: var(--pace-widget-padding) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--pace-card-surface) !important;
   box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .dashboard-widget[data-widget="calendar"] { grid-column: 1 / -1; }
@@ -1982,12 +1985,13 @@ html.theme-neutral .dashboard-widget > .dashboard-widget-heading {
 html.theme-neutral .dashboard-widget h2 { font-size: .72rem; letter-spacing: .08em; }
 html.theme-neutral .dashboard-widget:hover { transform: none !important; box-shadow: var(--pace-card-shadow) !important; }
 html.theme-neutral .page-section,
+html.theme-neutral .appearance-sample,
 html.theme-neutral .rounded-2xl.border.border-border.bg-card {
   border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important;
-  background: var(--card) !important; box-shadow: var(--pace-card-shadow) !important;
+  background: var(--pace-card-surface) !important; box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .course-card {
-  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--card) !important;
+  border: 1px solid var(--pace-card-border) !important; border-radius: var(--pace-card-radius) !important; background: var(--pace-card-surface) !important;
   box-shadow: var(--pace-card-shadow) !important;
 }
 html.theme-neutral .course-card > div:first-child { height: 3px; }
@@ -2340,26 +2344,34 @@ html.theme-neutral[data-pace-radius="round"] {
   --pace-control-radius: .9rem;
 }
 html.theme-neutral[data-pace-cards="raised"] {
-  --pace-card-shadow: var(--shadow-lift);
+  --pace-card-surface: color-mix(in srgb, var(--card) 90%, var(--background));
+  --pace-card-border: color-mix(in srgb, var(--border) 84%, var(--foreground));
+  --pace-card-shadow: 0 2px 5px color-mix(in srgb, black 16%, transparent),
+    0 12px 25px -9px color-mix(in srgb, black 38%, transparent);
 }
 html.theme-neutral[data-pace-cards="flat"] {
   --pace-card-shadow: none;
   --pace-card-border: transparent;
+  --pace-card-surface: var(--background);
 }
 html.theme-neutral[data-pace-density="compact"] {
   --pace-page-top: 1.125rem;
   --pace-dashboard-gap: .65rem;
-  --pace-widget-padding: .85rem;
+  --pace-widget-padding: .7rem;
+  --pace-panel-padding: .75rem;
+  --pace-preview-row-gap: .25rem;
   --pace-nav-padding: .48rem .65rem;
-  --pace-row-padding: .35rem;
+  --pace-row-padding: .3rem;
   --pace-control-height-adjustment: -4px;
 }
 html.theme-neutral[data-pace-density="spacious"] {
   --pace-page-top: clamp(1.9rem, 4vw, 3.35rem);
   --pace-dashboard-gap: 1.4rem;
-  --pace-widget-padding: 1.45rem;
+  --pace-widget-padding: 1.65rem;
+  --pace-panel-padding: clamp(1.15rem, 4vw, 1.85rem);
+  --pace-preview-row-gap: 1.05rem;
   --pace-nav-padding: .85rem .9rem;
-  --pace-row-padding: .95rem;
+  --pace-row-padding: 1.05rem;
   --pace-control-height-adjustment: 6px;
 }
 html.theme-neutral[data-pace-contrast="high"] { --pace-card-border: var(--border); }
@@ -2375,6 +2387,17 @@ html.theme-neutral[data-pace-contrast="high"] { --pace-card-border: var(--border
   color: var(--pace-accent-text, var(--primary));
 }
 [data-pace-density] .pace-task-row {
+  padding-block: var(--pace-row-padding);
+}
+html.theme-neutral .appearance-sample,
+html.theme-neutral[data-pace-density]:not([data-pace-density="comfortable"]) .pace-panel {
+  padding: var(--pace-panel-padding);
+}
+.appearance-sample {
+  display: grid;
+  gap: var(--pace-preview-row-gap);
+}
+.appearance-sample li {
   padding-block: var(--pace-row-padding);
 }
 html:is([data-pace-density="compact"], [data-pace-density="spacious"]) .pace-control-size {

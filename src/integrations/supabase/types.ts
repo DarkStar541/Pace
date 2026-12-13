@@ -751,6 +751,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      pace_consume_canvas_job: {
+        Args: { p_ticket: string }
+        Returns: boolean
+      }
       pace_claim_deadline_push: {
         Args: { p_now: string }
         Returns: {

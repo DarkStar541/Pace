@@ -384,7 +384,7 @@ export function CanvasImport() {
         <div className="space-y-2" role="status">
           <p className="font-medium">Canvas setup is incomplete</p>
           <p className="text-sm text-muted-foreground">
-            Ask a Pace admin to deploy the canvas-preview Edge Function to this Lovable project.
+            Ask a Pace admin to publish the latest Pace build.
           </p>
           <Button
             type="button"

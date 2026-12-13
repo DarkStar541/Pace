@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { SettingsPatch } from "@/lib/account-settings";
 import type { Database } from "@/integrations/supabase/types";
@@ -211,17 +210,26 @@ export class CanvasRequestError extends Error {
 }
 
 export async function requestCanvas<T>(body: { action?: string; token?: string; courseId?: string }) {
-  const { data, error } = await supabase.functions.invoke<T>("canvas-preview", { body });
-  if (!error && data) return data;
-  if (error instanceof FunctionsHttpError) {
-    const response = error.context as Response;
-    const payload = await response.json().catch(() => null);
-    if (response.status === 404 && (body.action === "status" || typeof payload?.error !== "string")) {
-      throw new CanvasRequestError("Canvas needs its Edge Function deployed to this Pace project.", 404);
-    }
-    if (typeof payload?.error === "string") throw new CanvasRequestError(payload.error, response.status);
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new CanvasRequestError("Sign in to import from Canvas.", 401);
+  const response = await fetch("/api/canvas", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    redirect: "error",
+  });
+  const payload = await response.json().catch(() => null);
+  if (response.ok && payload) return payload as T;
+  if (response.status === 404 && (body.action === "status" || typeof payload?.error !== "string")) {
+    throw new CanvasRequestError("Canvas needs the latest Pace build published.", 404);
   }
-  throw new Error("Couldn’t load Canvas. Try again.");
+  throw new CanvasRequestError(
+    typeof payload?.error === "string" ? payload.error : "Couldn’t load Canvas. Try again.",
+    response.status,
+  );
 }
 
 export async function importCanvasCourse(args: Database["public"]["Functions"]["pace_import_canvas_course"]["Args"]) {

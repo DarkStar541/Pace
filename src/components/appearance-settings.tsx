@@ -248,6 +248,19 @@ export function AppearanceSettings() {
             </div>
           ))}
         </div>
+        <div className="appearance-sample mt-3">
+          <p className="text-sm font-semibold">Live preview</p>
+          <ul className="divide-y divide-border text-sm text-card-foreground">
+            <li className="flex flex-wrap items-center justify-between gap-x-3">
+              <span>Read chapter 4</span>
+              <span className="text-xs text-muted-foreground">Today</span>
+            </li>
+            <li className="flex flex-wrap items-center justify-between gap-x-3">
+              <span>Review study notes</span>
+              <span className="text-xs text-muted-foreground">Tomorrow</span>
+            </li>
+          </ul>
+        </div>
       </fieldset>
     </section>
   );

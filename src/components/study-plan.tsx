@@ -65,7 +65,7 @@ export function StudyPlan() {
     return <QueryState error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} />;
 
   return (
-    <section className="page-section space-y-4 p-4 sm:p-5">
+    <section className="page-section pace-panel space-y-4 p-4 sm:p-5">
       <h2 className="text-lg font-semibold">Study plan</h2>
       <p className="text-sm text-muted-foreground">
         Pace suggests unscheduled tasks based on deadlines and the time you have. Assign a work date

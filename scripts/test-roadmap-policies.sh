@@ -31,8 +31,29 @@ INSERT INTO auth.users VALUES
 INSERT INTO auth.users
   SELECT ('00000000-0000-0000-0000-000000000' || n)::uuid, 'fixture-' || n || '@example.invalid', NULL
   FROM generate_series(104,107) n;
+INSERT INTO pace_private.canvas_job_tickets(id, expires_at) VALUES
+  ('6da084c8-f2c0-4cfb-9108-a8d16fc87564', now() + interval '5 minutes'),
+  ('d46d76d7-a984-4ceb-a843-2f532e558d4c', now() - interval '1 minute');
+SET ROLE service_role;
+DO $$ BEGIN
+  IF NOT public.pace_consume_canvas_job('6da084c8-f2c0-4cfb-9108-a8d16fc87564') THEN
+    RAISE EXCEPTION 'Canvas scheduler rejected a fresh ticket';
+  END IF;
+  IF public.pace_consume_canvas_job('6da084c8-f2c0-4cfb-9108-a8d16fc87564')
+     OR public.pace_consume_canvas_job('d46d76d7-a984-4ceb-a843-2f532e558d4c') THEN
+    RAISE EXCEPTION 'Canvas scheduler accepted a reused or expired ticket';
+  END IF;
+END $$;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
+DO $$ BEGIN
+  IF has_function_privilege(current_user, 'public.pace_consume_canvas_job(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.pace_consume_canvas_job(uuid)', 'EXECUTE')
+     OR has_schema_privilege(current_user, 'pace_private', 'USAGE')
+     OR has_schema_privilege('anon', 'pace_private', 'USAGE') THEN
+    RAISE EXCEPTION 'Canvas scheduler tickets are accessible to app users';
+  END IF;
+END $$;
 UPDATE public.profiles
 SET theme = 'dark', appearance = '{"preset":"midnight","colors":{"light":{},"dark":{"primary":"#b5a3ff"}},"radius":"round","cards":"raised","density":"compact","sidebar":"tinted","contrast":"high"}'
 WHERE id = auth.uid();

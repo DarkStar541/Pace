@@ -515,7 +515,7 @@ function Card({
   return (
     <section
       id={id}
-      className={`scroll-mt-36 rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}
+      className={`pace-panel scroll-mt-36 rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}
     >
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       <div className="space-y-4">{children}</div>
