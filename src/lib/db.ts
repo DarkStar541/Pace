@@ -153,7 +153,7 @@ export function useSaveAppearance() {
         .eq("id", userId).select("id,theme,appearance").single();
       if (!result.error) return result.data;
       if (result.error.code === "PGRST204" || result.error.code === "42703") {
-        throw new Error("Theme saving is still being set up. Try again later.");
+        throw new Error("Appearance storage is missing. Apply 0016_appearance.sql in Lovable, then try again.");
       }
       throw new Error("Pace couldn’t confirm that your appearance was saved. Please try again.");
     },

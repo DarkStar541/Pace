@@ -30,7 +30,7 @@ select
 | `feedback_ready` | [0015_feedback.sql](../drizzle/migrations/0015_feedback.sql) |
 | `appearance_ready` | [0016_appearance.sql](../drizzle/migrations/0016_appearance.sql) |
 
-5. Run the diagnostic again. Then open **Preview** in Lovable’s editor and sign in to Pace. Open **Feedback**, send a test message, and verify it appears in **More → Database → feedback_submissions**. In **Settings → Appearance**, set an accent, select **Save appearance**, and reload. The saved accent should return.
+5. Run the diagnostic again. Then open **Preview** in Lovable’s editor and sign in to Pace. Open **Feedback**, send a test message, and verify it appears in **More → Database → feedback_submissions**. In **Settings → Appearance**, set an accent and select **Save appearance** in the panel header. Wait for **Appearance saved to your account**, then reload. A live preview is temporary until saved.
 
 The Git branch and the live database have separate state. The newer files above are present in Git but absent from the current Drizzle migration journal. Running the files directly in **SQL editor** updates the database without adding manual runs to Lovable’s migration history. [Lovable SQL editor and migration history](https://docs.lovable.dev/features/database#run-sql-queries)
 
@@ -46,6 +46,8 @@ Saved captures now live inside Dashboard Quick Add. Their optional database stor
    | `PACE_CANVAS_BASE_URL` | The approved HTTPS Canvas origin, with no path |
    | `PACE_CANVAS_TOKEN_KEY` | If missing, generate a private value with `openssl rand -base64 32` |
    | `PACE_CANVAS_SYNC_CRON_SECRET` | If missing, generate a separate private value with `openssl rand -hex 32` |
+
+   You can run those commands on any computer with OpenSSL. The secrets live in Lovable, where the scheduled refresh runs.
 
 3. Paste this instruction into the **Lovable project chat**. Add the generated values through **Secrets**.
 

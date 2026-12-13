@@ -132,13 +132,26 @@ export function AppearanceSettings({ userId }: { userId: string }) {
       onSubmit={(event) => void submit(event)}
       className="page-section mb-6 space-y-5 p-4 sm:p-5"
     >
-      <div className="space-y-1">
-        <h2 id="appearance-title" className="text-lg font-semibold">
-          Appearance
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Changes preview across Pace as you edit. Save to use them on every device.
-        </p>
+      <div className="sticky top-0 z-10 border-b border-border bg-card py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="appearance-title" className="text-lg font-semibold">
+            Appearance
+          </h2>
+          <Button type="submit" disabled={!dirty || !!issues.length || save.isPending}>
+            {save.isPending ? "Saving…" : "Save appearance"}
+          </Button>
+        </div>
+        {message ? (
+          <p role={message.error ? "alert" : "status"} className="mt-1 text-sm text-foreground">
+            {message.text}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+            {dirty
+              ? "Unsaved preview. Select Save appearance to keep your changes after a reload."
+              : "Preview changes across Pace, then save them to your account."}
+          </p>
+        )}
       </div>
       <fieldset disabled={save.isPending} className="space-y-5">
         <fieldset className="space-y-2">
@@ -259,15 +272,7 @@ export function AppearanceSettings({ userId }: { userId: string }) {
         </fieldset>
       </fieldset>
 
-      {message && (
-        <p role={message.error ? "alert" : "status"} className="text-sm text-foreground">
-          {message.text}
-        </p>
-      )}
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-        <Button type="submit" disabled={!dirty || !!issues.length || save.isPending}>
-          {save.isPending ? "Saving…" : "Save appearance"}
-        </Button>
         <Button
           type="button"
           variant="outline"
