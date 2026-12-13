@@ -179,8 +179,8 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
         await supabase.rpc("pace_edit_study_item", {
           p_item: row.item,
           p_title: row.title,
-          p_due: row.due,
-          p_url: row.url,
+          p_due: row.due as string,
+          p_url: row.url as string,
         }),
       ),
   );

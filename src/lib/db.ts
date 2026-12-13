@@ -275,7 +275,7 @@ export function useToggleTask() {
       const done = t.status !== "done";
       const patch = done && t.recurrence !== "none" ? nextInstancePatch(t, new Date(), profile?.timezone) : null;
       const atomic = await supabase.rpc("pace_set_task_completion", {
-        p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: patch?.due_at ?? null, p_next_planned: patch?.planned_date ?? null,
+        p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: (patch?.due_at ?? null) as string, p_next_planned: (patch?.planned_date ?? null) as string,
       });
       // Older Lovable deployments can still complete tasks until the migration is applied.
       if (atomic.error?.code !== "PGRST202") {
@@ -321,7 +321,7 @@ export function useSkipOccurrence() {
       const patch = nextInstancePatch(t, new Date(), profile?.timezone);
       if (!patch) throw new Error("This series has ended — no future occurrences.");
       const atomic = await supabase.rpc("pace_skip_task_occurrence", {
-        p_task: t.id, p_next_due: patch.due_at, p_next_planned: patch.planned_date,
+        p_task: t.id, p_next_due: patch.due_at as string, p_next_planned: patch.planned_date as string,
       });
       if (atomic.error?.code !== "PGRST202") {
         unwrap(atomic);

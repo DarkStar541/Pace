@@ -33,6 +33,31 @@ export type Database = {
         }
         Relationships: []
       }
+      browser_push_subscriptions: {
+        Row: {
+          auth_key: string
+          endpoint: string
+          last_sent: string | null
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_key: string
+          endpoint: string
+          last_sent?: string | null
+          p256dh: string
+          user_id?: string
+        }
+        Update: {
+          auth_key?: string
+          endpoint?: string
+          last_sent?: string | null
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       canvas_connections: {
         Row: {
           attempted_at: string
@@ -89,6 +114,28 @@ export type Database = {
           request_count?: number
           user_id?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      capture_inbox: {
+        Row: {
+          created_at: string
+          id: string
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          text: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          text?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -232,6 +279,51 @@ export type Database = {
             columns: ["task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_entries: {
+        Row: {
+          course_id: string | null
+          created_at: string
+          file_name: string | null
+          file_path: string | null
+          id: string
+          notes: string
+          title: string
+          url: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id?: string | null
+          created_at?: string
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string
+          title: string
+          url?: string | null
+          user_id?: string
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string
+          title?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_entries_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
             referencedColumns: ["id"]
           },
         ]
@@ -659,6 +751,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      pace_claim_deadline_push: {
+        Args: { p_now: string }
+        Returns: {
+          auth_key: string
+          endpoint: string
+          p256dh: string
+          user_id: string
+        }[]
+      }
       pace_consume_canvas_quota: {
         Args: { p_user_id: string }
         Returns: boolean
@@ -687,6 +788,20 @@ export type Database = {
       }
       pace_revoke_space_invites: {
         Args: { p_space: string }
+        Returns: undefined
+      }
+      pace_set_task_completion: {
+        Args: {
+          p_done: boolean
+          p_has_next: boolean
+          p_next_due: string
+          p_next_planned: string
+          p_task: string
+        }
+        Returns: undefined
+      }
+      pace_skip_task_occurrence: {
+        Args: { p_next_due: string; p_next_planned: string; p_task: string }
         Returns: undefined
       }
       pace_submit_feedback: {
