@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
+import { HelpHint } from "@/components/help-hint";
 import { useProfile, useTasks, useSave } from "@/lib/db";
 import { projectRecurringOccurrences } from "@/lib/recurrence";
 import { dateKeyInTimeZone, weeklyWorkload } from "@/lib/task-utils";
@@ -70,9 +71,14 @@ export function StudyPlan() {
         Pace suggests unscheduled tasks based on deadlines and the time you have. Assign a work date
         without moving the deadline.
       </p>
-      <label className="flex items-center gap-2 text-sm">
-        Minutes available today
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="study-time-budget">Minutes available today</label>
+        <HelpHint label="study time budget">
+          Enter your total study time for today. Pace subtracts work already planned for today and
+          suggests tasks that fit the remaining minutes.
+        </HelpHint>
         <Input
+          id="study-time-budget"
           className="w-24"
           type="number"
           min={0}
@@ -81,7 +87,7 @@ export function StudyPlan() {
           value={budget}
           onChange={(event) => setBudget(event.target.value)}
         />
-      </label>
+      </div>
       {suggestions.length ? (
         <ul className="divide-y divide-border">
           {suggestions.map((task) => (
@@ -109,7 +115,13 @@ export function StudyPlan() {
         </p>
       )}
       <div className="border-t border-border pt-3">
-        <h3 className="text-sm font-semibold">This week’s workload forecast</h3>
+        <div className="flex items-center gap-1">
+          <h3 className="text-sm font-semibold">This week’s workload forecast</h3>
+          <HelpHint label="workload forecast">
+            These totals show estimated minutes for planned tasks and upcoming repeats. You can
+            change a task’s work date to move those minutes to another day.
+          </HelpHint>
+        </div>
         <dl className="mt-2 grid grid-cols-7 gap-1 text-center text-xs">
           {workload.map((day) => {
             const label = format(day.day, "EEE");

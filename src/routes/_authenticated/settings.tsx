@@ -14,11 +14,12 @@ import {
   type SettingsFields,
 } from "@/lib/account-settings";
 import { AppearanceSettings } from "@/components/appearance-settings";
+import { HelpHint } from "@/components/help-hint";
+import { useScrollToLoadedSection } from "@/hooks/use-scroll-to-loaded-section";
 import { PRIORITIES } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -62,15 +63,10 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
-const UPCOMING = [
-  ["Direct Canvas LMS connection", "Planned"],
-  ["Live Google Calendar sync", "Planned"],
-  ["Notifications when Pace is closed", "Planned"],
-] as const;
-
 function SettingsPage() {
   const profileQuery = useProfile();
   const { data: profile } = profileQuery;
+  useScrollToLoadedSection(profileQuery.isLoading);
   if (profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your settings…" />;
   if (profileQuery.error)
     return <QueryState error={profileQuery.error} onRetry={() => void profileQuery.refetch()} />;
@@ -224,9 +220,14 @@ function AccountSettings({ profile }: { profile: Profile }) {
             Shape your workspace around the way you study.
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/feedback">Send feedback or report a bug</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/updates">Updates</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/feedback">Send feedback or report a bug</Link>
+          </Button>
+        </div>
       </div>
       <form
         onSubmit={(event) => {
@@ -256,6 +257,13 @@ function AccountSettings({ profile }: { profile: Profile }) {
             >
               Reset to defaults
             </Button>
+            <div className="self-center">
+              <HelpHint label="saving and resetting settings">
+                Pace saves valid changes when you leave Settings. Restore last saved discards the
+                current edits. Reset to defaults previews the original settings and keeps your name
+                and school.
+              </HelpHint>
+            </div>
           </div>
           <p role={notice?.error ? "alert" : "status"} className="text-sm text-muted-foreground">
             {save.isPending
@@ -278,7 +286,10 @@ function AccountSettings({ profile }: { profile: Profile }) {
             <Row label="School">
               <Input aria-label="School" value={f.school} onChange={set("school")} />
             </Row>
-            <Row label="Time zone">
+            <Row
+              label="Time zone"
+              help="Pace uses this time zone for deadlines, Today, and the planner."
+            >
               <Select
                 value={f.timezone}
                 onValueChange={(value) => setFields((p) => ({ ...p, timezone: value }))}
@@ -312,7 +323,7 @@ function AccountSettings({ profile }: { profile: Profile }) {
               </Select>
             </Row>
           </Card>
-          <Card title="Install Pace on your phone">
+          <Card id="install-pace" title="Install Pace on your phone">
             <p className="text-sm text-muted-foreground">
               Add Pace to your home screen for a full-screen app experience and faster access to
               task capture. Sign in with the same account you use on the web.
@@ -361,10 +372,10 @@ function AccountSettings({ profile }: { profile: Profile }) {
               native app-store distribution are not enabled yet.
             </p>
           </Card>
-          <Card title="Browser notifications">
+          <Card id="browser-notifications" title="Browser notifications">
             <BrowserNotificationSettings profileId={profile.id} />
           </Card>
-          <Card title="Focus defaults">
+          <Card id="focus-defaults" title="Focus defaults">
             <Row label="Focus session">
               <Input
                 aria-label="Focus session minutes"
@@ -395,7 +406,10 @@ function AccountSettings({ profile }: { profile: Profile }) {
                 onChange={set("long_break_minutes")}
               />
             </Row>
-            <Row label="Sessions before a long break">
+            <Row
+              label="Sessions before a long break"
+              help="After this many completed focus sessions in a day, Pace suggests taking a long break."
+            >
               <Input
                 aria-label="Sessions before a long break"
                 type="number"
@@ -406,7 +420,7 @@ function AccountSettings({ profile }: { profile: Profile }) {
               />
             </Row>
           </Card>
-          <Card title="Task defaults">
+          <Card id="task-defaults" title="Task defaults">
             <Row label="Default task view">
               <Select
                 value={f.default_task_view}
@@ -439,7 +453,10 @@ function AccountSettings({ profile }: { profile: Profile }) {
                 </SelectContent>
               </Select>
             </Row>
-            <Row label="Default estimate (min)">
+            <Row
+              label="Default estimate (min)"
+              help="Pace uses this many minutes when a task has no estimate, so it can still count toward your workload."
+            >
               <Input
                 type="number"
                 min={5}
@@ -466,45 +483,46 @@ function AccountSettings({ profile }: { profile: Profile }) {
           </Button>
         </div>
       </Card>
-      <Card title="Coming next" className="mt-10">
-        <p className="text-sm text-muted-foreground">
-          These aren't connected yet — they'll appear here as each stage ships.
-        </p>
-        <ul className="mt-2 divide-y divide-border">
-          {UPCOMING.map(([n, s]) => (
-            <li key={n} className="flex items-center justify-between py-2 text-sm">
-              {n}
-              <Badge variant="secondary">{s}</Badge>
-            </li>
-          ))}
-        </ul>
-      </Card>
     </div>
   );
 }
 
 function Card({
+  id,
   title,
   children,
   className,
 }: {
+  id?: string;
   title: string;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <section
-      className={`rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}
+      id={id}
+      className={`scroll-mt-36 rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}
     >
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       <div className="space-y-4">{children}</div>
     </section>
   );
 }
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({
+  label,
+  help,
+  children,
+}: {
+  label: string;
+  help?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid items-center gap-1.5 sm:grid-cols-[180px_1fr]">
-      <Label className="text-sm text-muted-foreground">{label}</Label>
+      <div className="flex items-center gap-1">
+        <Label className="text-sm text-muted-foreground">{label}</Label>
+        {help && <HelpHint label={label}>{help}</HelpHint>}
+      </div>
       {children}
     </div>
   );

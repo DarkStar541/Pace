@@ -12,7 +12,8 @@ Use the `design/neutral-apple-inspired` branch in Lovable’s GitHub settings.
 select
   to_regclass('public.study_spaces') is not null as study_spaces_ready,
   to_regprocedure('public.pace_import_canvas_course(text,jsonb,jsonb,uuid)') is not null as canvas_import_ready,
-  to_regclass('public.canvas_connections') is not null as canvas_refresh_ready,
+  (to_regclass('public.canvas_connections') is not null and
+    to_regprocedure('public.pace_claim_canvas_refresh(text,uuid)') is not null) as canvas_refresh_ready,
   to_regprocedure('public.pace_submit_feedback(uuid,text,text,text)') is not null as feedback_ready,
   exists (
     select 1 from information_schema.columns
@@ -36,28 +37,26 @@ The Git branch and the live database have separate state. The newer files above 
 
 Saved captures now live inside Dashboard Quick Add. Their optional database storage comes from [0007_private_library.sql](../drizzle/migrations/0007_private_library.sql). Apply it only if the storage is missing and you want to enable saving draft text. The Knowledge Library is paused in the app. Existing library data and attachments are retained.
 
-## Enable Canvas in the existing Lovable project
+## Set up background Canvas refresh on a Mac
 
-1. Apply migrations `0012` and `0013` using the checks above.
-2. In **More → Secrets**, check these values. Keep any existing encryption key so previously saved tokens can still be opened.
+Your Mac is just for setup. Lovable runs the hourly check in the cloud, even when the browser is closed and your Mac is off. Use your existing Pace project and database.
 
-   | Secret | Value |
-   | --- | --- |
-   | `PACE_CANVAS_BASE_URL` | The approved HTTPS Canvas origin, with no path |
-   | `PACE_CANVAS_TOKEN_KEY` | If missing, generate a private value with `openssl rand -base64 32` |
-   | `PACE_CANVAS_SYNC_CRON_SECRET` | If missing, generate a separate private value with `openssl rand -hex 32` |
-
-   You can run those commands on any computer with OpenSSL. The secrets live in Lovable, where the scheduled refresh runs.
-
-3. Paste this instruction into the **Lovable project chat**. Add the generated values through **Secrets**.
+1. In Lovable, [run the database check above](#apply-the-database-files-in-lovable). If `canvas_import_ready` or `canvas_refresh_ready` says `false`, run the matching SQL file. Run `0012` before `0013` if you need both.
+2. In Lovable, open **More → Secrets**. Add any missing entries. Keep existing secret values, especially the token key, so saved connections can still be opened.
+   - `PACE_CANVAS_BASE_URL` is the school’s Canvas URL, such as `https://school.instructure.com`. Use just the base address.
+   - For `PACE_CANVAS_TOKEN_KEY`, press **Command + Space**, type **Terminal**, and press **Return**. Paste `openssl rand -base64 32 | pbcopy` and press **Return**. It copies a private value without printing it. Switch to Lovable and paste it into the value box for this secret, then save.
+   - For `PACE_CANVAS_SYNC_CRON_SECRET`, go back to Terminal and run `openssl rand -hex 32 | pbcopy`. Paste that second value into its own box in Lovable and save.
+3. Paste this instruction into the **Lovable project chat**. Put actual secret values only in **Secrets**.
 
    > Deploy the existing `canvas-preview` Supabase Edge Function from `supabase/functions/canvas-preview/`, including its local helper files, to this Pace project's existing backend. Use its settings in `supabase/config.toml`. Create or update one hourly server-side Canvas sync workflow. Its step should POST to the existing backend’s `/functions/v1/canvas-preview?scheduled=1` endpoint with the `x-pace-cron-secret` header set to the server secret `PACE_CANVAS_SYNC_CRON_SECRET`. Treat a non-202 response as a failed run. Use the same deployed Edge Function as the Pace frontend.
 
-   The deployed function should appear in **More → Database → Manage → Edge functions**. The workflow should appear in **More → Workflows**. For an existing Lovable Job, keep one scheduler and use the existing authenticated `/api/jobs/canvas-sync` route. Its private Canvas secret must be available in both the app server and Edge Function. [Lovable Workflows](https://docs.lovable.dev/features/workflows) · [Lovable Edge Functions](https://docs.lovable.dev/features/edge-functions)
-4. Open the Pace preview and sign in. Go to **Study tools → Import from Canvas**, enter a short-lived, school-approved Canvas token directly in Pace, leave automatic refresh checked, and choose **Connect and fetch**. In schools that allow tokens, Canvas shows **Account → Settings → Approved Integrations → New Access Token**. A school that requires OAuth must approve the integration before its users can connect.
-5. If you created a Workflow, choose **Publish** after the preview works. Lovable runs Workflow schedules on published builds. Note **Last fetched** and **Next eligible refresh**. Close Pace and leave it closed until the first hourly workflow run after the eligible time. On reopening, confirm that **Last fetched** advanced before clicking **Refresh now**. Review the matching run in **More → Workflows**. A `202` means the Edge Function accepted the run, while a newer timestamp confirms this connection refreshed.
+   Find `canvas-preview` in **More → Database → Manage → Edge functions**. Find the hourly schedule in **More → Workflows → Workflow definitions**. If you still see “Ask your Pace admin to deploy the Canvas preview function,” check that `canvas-preview` was deployed to the same backend your Pace project uses, then choose **Check deployment** in Pace. [Lovable Workflows](https://docs.lovable.dev/features/workflows) · [Lovable Edge Functions](https://docs.lovable.dev/features/edge-functions)
+4. Open Canvas. If your school allows personal access tokens, go to **Account → Settings → Approved Integrations → New Access Token**. Create a short-lived token. Open the Pace preview, sign in, and go to **Study tools → Import from Canvas**. Paste your token into Pace, leave **Fetch automatically every six hours** checked, and click **Connect and fetch**. If Canvas hides the token button, ask your school’s Canvas administrator what access is permitted.
+5. Once the course preview works, click **Publish** in Lovable to start the schedule. Write down the time next to **Last fetched** on the Canvas page and close Pace. Come back after the next hourly workflow run following **Next eligible refresh**, usually within about seven hours. Look for a newer **Last fetched** before clicking **Refresh now**. In **More → Workflows**, a run marked **Schedule** shows that Lovable started the check. An HTTP `202` means the function accepted the check. A newer **Last fetched** confirms your account refreshed successfully.
 
 The six-hour interval starts at the last successful fetch. The hourly schedule picks up eligible connections, so one connection usually refreshes within about seven hours. The preview includes up to 12 active courses and 300 unsubmitted assignments per course. **Disconnect** clears the stored token and preview. Pace only creates tasks after you confirm an import. Existing tasks retain their edits. Scheduled runs consume Lovable Cloud credits.
+
+If the project already uses a legacy Lovable Job, keep one scheduler. The legacy job can call the existing `/api/jobs/canvas-sync` route. Its private Canvas secret must be available to the app server and Edge Function.
 
 ## Quick Add and the cloud model
 

@@ -15,6 +15,7 @@ import type {
 } from "../../supabase/functions/canvas-preview/canvas";
 import type { CanvasConnection } from "../../supabase/functions/canvas-preview/snapshot";
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/help-hint";
 import { Input } from "@/components/ui/input";
 
 type PreviewBase = { source: string; truncated: boolean };
@@ -203,7 +204,15 @@ export function CanvasImport() {
                 <p>Automatic refresh about every six hours, even when Pace is closed.</p>
               )}
               {connection?.nextRefreshAt && connection.state !== "reconnect" && (
-                <p>Next eligible refresh {dateFormat.format(new Date(connection.nextRefreshAt))}</p>
+                <div className="flex items-center gap-1">
+                  <p>
+                    Next eligible refresh {dateFormat.format(new Date(connection.nextRefreshAt))}
+                  </p>
+                  <HelpHint label="next eligible Canvas refresh">
+                    This is the earliest time Pace can check again. The next hourly check updates
+                    your saved preview. Use Refresh now to check sooner.
+                  </HelpHint>
+                </div>
               )}
               {connection?.state === "retrying" && (
                 <p role="status">
@@ -399,16 +408,21 @@ export function CanvasImport() {
               automatic refresh is unavailable.
             </p>
           )}
-          <label className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-sm">
             <input
+              id="canvas-auto-fetch"
               type="checkbox"
               className="accent-primary"
               checked={autoFetch && !connectionQuery.error}
               disabled={loading !== null || !!connectionQuery.error}
               onChange={(event) => setAutoFetch(event.target.checked)}
             />
-            Fetch automatically every six hours
-          </label>
+            <label htmlFor="canvas-auto-fetch">Fetch automatically every six hours</label>
+            <HelpHint label="automatic Canvas refresh">
+              A background job updates the saved preview while Pace is closed. Review assignments
+              and confirm an import to turn them into tasks.
+            </HelpHint>
+          </div>
           <label className="grid gap-1 text-sm">
             Canvas access token
             <Input

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WandSparkles } from "lucide-react";
 import { CaptureReview } from "@/components/capture-review";
+import { HelpHint } from "@/components/help-hint";
 import { useCaptureReview } from "@/hooks/use-capture-review";
 import { SavedCaptures } from "@/components/saved-captures";
 import { QuickTaskActions } from "@/components/quick-task-actions";
@@ -105,33 +106,39 @@ export function AiQuickAdd() {
           complete”.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {availability === "available" ? (
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={useModel}
-                disabled={review.working !== null}
-                onChange={(event) => setUseModel(event.target.checked)}
-              />
-              Use on-device AI instead
-            </label>
-          ) : availability === "downloadable" ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={downloading}
-              title="Chrome downloads the model to this device"
-              onClick={() => void enableOnDevice()}
-            >
-              {downloading ? "Downloading Chrome’s model…" : "Download on-device AI"}
-            </Button>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              Drafted by AI — leave out private information
-            </span>
-          )}
+          <div className="flex items-center gap-1">
+            {availability === "available" ? (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={useModel}
+                  disabled={review.working !== null}
+                  onChange={(event) => setUseModel(event.target.checked)}
+                />
+                Use on-device AI instead
+              </label>
+            ) : availability === "downloadable" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={downloading}
+                title="Chrome downloads the model to this device"
+                onClick={() => void enableOnDevice()}
+              >
+                {downloading ? "Downloading Chrome’s model…" : "Download on-device AI"}
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                Drafted by AI — leave out private information
+              </span>
+            )}
+            <HelpHint label="AI drafting">
+              Pace uses cloud AI to turn your text into task drafts. On supported versions of
+              Chrome, on-device AI drafts on this device. Review the drafts before saving.
+            </HelpHint>
+          </div>
           <Button
             type="submit"
             size="sm"

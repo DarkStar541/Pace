@@ -35,6 +35,7 @@ In-browser deadline and focus alerts only need browser permission. Scheduled rem
 
 ## Calendar and release verification
 
+- Add new release notes at the top of `releases` in [pace-updates.ts](../src/lib/pace-updates.ts). Use the release date, a short title, and a few descriptions of what changed. Set a change’s `feature` to a key in `features` if there’s a screen readers can open. Add new tools to `features` and the relevant `featureGroups` section. Check **Updates** in the Lovable branch preview before publishing.
 - In Canvas or Google Calendar, download an `.ics` file if your school or account allows it. In Pace, open **Calendar → Open .ics**. Events stay in a temporary overlay. Use Create task on an imported event to review a task draft. A Pace export can be imported into other calendars. Refreshing the page clears the overlay. Recurring events are expanded within the supported window and a bounded work limit. The calendar has no ongoing external account connection.
 - Verify the published Lovable app with two test accounts. Create a private task with account A. In a separate browser profile, verify B cannot see the task. Create and join a study space, then revoke membership and confirm access disappears after refresh. Verify a single-use link cannot be used again.
 - On your devices, verify sign-in restoration and password reset, then exercise focus start/pause/reload, a recurring task across a timezone boundary, planner drag/drop, display modes and browser zoom. Check desktop and installed Android/iOS. Use synthetic data for these tests.

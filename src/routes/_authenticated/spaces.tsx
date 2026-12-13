@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { HelpHint } from "@/components/help-hint";
 import { QueryState } from "@/components/query-state";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -103,6 +104,12 @@ function StudySpaces() {
                 aria-label="Invite code"
                 required
               />
+              <div className="self-center">
+                <HelpHint label="study space invite codes">
+                  Ask a space owner for an invite code. Joining gives you access to the assignments
+                  and resource links shared in that space.
+                </HelpHint>
+              </div>
               <Button variant="outline" disabled={!code.trim() || join.isPending}>
                 Join space
               </Button>

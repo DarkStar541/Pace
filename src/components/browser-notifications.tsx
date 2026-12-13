@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/help-hint";
 import { useQuery } from "@tanstack/react-query";
 import { tasksQuery } from "@/lib/db";
 import { dateKeyInTimeZone, uniqueDeadlineTasks } from "@/lib/task-utils";
@@ -143,7 +144,13 @@ function BackgroundReminders() {
   if (!supported) return null;
   return (
     <div className="space-y-2 border-t border-border pt-3">
-      <p className="text-sm font-medium">Reminders when Pace is closed</p>
+      <div className="flex items-center gap-1">
+        <p className="text-sm font-medium">Reminders when Pace is closed</p>
+        <HelpHint label="background reminders">
+          Enable them on each device you want reminded. On an iPhone or iPad, open Pace from your
+          home screen first.
+        </HelpHint>
+      </div>
       <p className="text-xs text-muted-foreground">
         Send one generic deadline reminder per day to this device. Signing out turns off background
         reminders here.

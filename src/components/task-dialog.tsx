@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { HelpHint } from "@/components/help-hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/date-picker";
@@ -246,7 +247,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
                 <SelectContent>{STATUSES.map((t) => <SelectItem key={t} value={t}>{STATUS_LABEL[t]}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
-            <Field label="Est. minutes">
+            <Field label="Est. minutes" help="Your best guess at how long this takes. Pace uses it to plan your study time and forecast your workload.">
               <Input type="number" min={0} value={f.estimated_minutes} onChange={(e) => patch("estimated_minutes", e.target.value)} />
             </Field>
             <Field label="Tags">
@@ -257,7 +258,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
           {/* Recurrence */}
           <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Field label="Repeats">
+              <Field label="Repeats" help="Choose how often to work on this task. Completing one session creates the next one in the series.">
                 <Select value={f.recurrence} onValueChange={(v) => patch("recurrence", v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
@@ -269,7 +270,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
                 </Field>
               )}
               {showRepeatUntil && (
-                <Field label="Repeat until">
+                <Field label="Repeat until" help="The final date this task can repeat. You can keep the actual deadline separate.">
                   <DatePicker value={f.recurrence_end} onChange={(v) => patch("recurrence_end", v)} placeholder="Pick an end date" />
                 </Field>
               )}
@@ -389,10 +390,13 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <div className="flex items-center gap-1">
+        <Label className="text-xs text-muted-foreground">{label}</Label>
+        {help && <HelpHint label={label}>{help}</HelpHint>}
+      </div>
       {children}
     </div>
   );

@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, Download, Upload } from "lucide-react";
 import { useRef } from "react";
 import { toast } from "sonner";
 import { PlannerAgenda } from "@/components/planner-agenda";
+import { HelpHint } from "@/components/help-hint";
+import { useScrollToLoadedSection } from "@/hooks/use-scroll-to-loaded-section";
 import { exportCalendar, importCalendar, type CalendarFileEvent } from "@/lib/calendar-file";
 import { dateKeyInTimeZone, parsePlanned } from "@/lib/task-utils";
 import { createFileRoute } from "@tanstack/react-router";
@@ -48,7 +50,9 @@ function CalendarPage() {
     [tasks, showCompleted],
   );
 
-  if (tasksQuery.isLoading || coursesQuery.isLoading || profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your calendar…" />;
+  const loading = tasksQuery.isLoading || coursesQuery.isLoading || profileQuery.isLoading;
+  useScrollToLoadedSection(loading);
+  if (loading) return <QueryState loading loadingLabel="Loading your calendar…" />;
   const queryError = tasksQuery.error ?? coursesQuery.error ?? profileQuery.error;
   if (queryError) return <QueryState error={queryError} onRetry={() => { void Promise.all([tasksQuery.refetch(), coursesQuery.refetch(), profileQuery.refetch()]); }} />;
 
@@ -92,13 +96,16 @@ function CalendarPage() {
             <Button key={option} size="sm" variant={view === option ? "secondary" : "ghost"} className="capitalize" aria-pressed={view === option} onClick={() => setView(option)}>{option}</Button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div id="calendar-files" className="flex scroll-mt-4 flex-wrap items-center gap-2">
           <input ref={importInput} type="file" accept=".ics,text/calendar" hidden onChange={(event) => {
             void openCalendarFile(event.currentTarget.files?.[0]);
             event.currentTarget.value = "";
           }} />
           <Button variant="outline" size="sm" onClick={() => importInput.current?.click()}><Upload className="size-4" /> Open .ics</Button>
           <Button variant="outline" size="sm" onClick={downloadCalendar}><Download className="size-4" /> Export .ics</Button>
+          <HelpHint label="calendar files">
+            An .ics file is a snapshot from another calendar. View it in Day or Week and choose individual events to save as tasks. Export downloads a snapshot of your Pace planner.
+          </HelpHint>
         </div>
       </div>
       {!!imported.length && (

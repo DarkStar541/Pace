@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { QueryState } from "@/components/query-state";
 import { AiQuickAdd } from "@/components/ai-quick-add";
+import { useScrollToLoadedSection } from "@/hooks/use-scroll-to-loaded-section";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   staticData: { sitemap: false },
@@ -83,7 +84,9 @@ function Dashboard() {
     { value: overdueCount, label: "overdue tasks", tone: overdueCount ? "danger" : undefined },
   ];
   const queries = [profileQuery, tasksQuery, coursesQuery, sessionsQuery];
-  if (queries.some((query) => query.isLoading)) return <QueryState loading loadingLabel="Loading your workspace…" />;
+  const loading = queries.some((query) => query.isLoading);
+  useScrollToLoadedSection(loading);
+  if (loading) return <QueryState loading loadingLabel="Loading your workspace…" />;
   const queryError = queries.find((query) => query.error)?.error;
   if (queryError) return <QueryState error={queryError} onRetry={() => { void Promise.all(queries.map((query) => query.refetch())); }} />;
 
@@ -138,6 +141,7 @@ function Dashboard() {
           renderWidget={(key, index) => (
             <div
               key={key}
+              id={key === "ai" ? "quick-add" : undefined}
               data-widget={key}
               style={
                 (key === "ai" || (visualStyle === "nocturne" && ["upcoming", "exams", "calendar"].includes(key)))
@@ -150,7 +154,7 @@ function Dashboard() {
               onDrop={() => { if (dragKey && dragKey !== key) moveTo(dragKey, index); setDragKey(null); }}
               className={cn(
                 "dashboard-widget relative transition-shadow",
-                key === "ai" && "dashboard-ai-quick-add",
+                key === "ai" && "dashboard-ai-quick-add scroll-mt-4",
                 visualStyle === "nocturne" && ["upcoming", "exams"].includes(key) && "nocturne-widget-wide",
                 !customizing && "hover:shadow-lift",
                 customizing && "cursor-move ring-1 ring-primary/30",

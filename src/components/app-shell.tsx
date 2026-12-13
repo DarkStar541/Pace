@@ -2,7 +2,7 @@ import { DeadlineNotifications } from "@/components/browser-notifications";
 import { getRouteApi, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, MessageSquare, Plus, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, MessageSquare, Newspaper, Plus, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile, useSaveAccountSettings } from "@/lib/db";
 import { clearPendingSettings, readPendingSettings } from "@/lib/account-settings";
@@ -23,7 +23,14 @@ const NAV = [
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
-const DESKTOP_NAV = [...NAV.slice(0, -1), { to: "/study" as const, label: "Study tools", icon: BookOpenCheck }, { to: "/spaces" as const, label: "Study spaces", icon: Users }, { to: "/feedback" as const, label: "Feedback", icon: MessageSquare }, NAV[7]];
+const DESKTOP_NAV = [
+  ...NAV.slice(0, -1),
+  { to: "/study", label: "Study tools", icon: BookOpenCheck },
+  { to: "/spaces", label: "Study spaces", icon: Users },
+  { to: "/feedback", label: "Feedback", icon: MessageSquare },
+  { to: "/updates", label: "Updates", icon: Newspaper },
+  NAV[7],
+] as const;
 
 function Wordmark() {
   return (

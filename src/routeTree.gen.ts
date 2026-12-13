@@ -25,6 +25,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSpacesRouteImport } from './routes/_authenticated/spaces'
 import { Route as AuthenticatedStudyRouteImport } from './routes/_authenticated/study'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
+import { Route as AuthenticatedUpdatesRouteImport } from './routes/_authenticated/updates'
 import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses.index'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses.$courseId'
 import { Route as ApiJobsCanvasSyncRouteImport } from './routes/api/jobs/canvas-sync'
@@ -108,6 +109,11 @@ const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUpdatesRoute = AuthenticatedUpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCoursesIndexRoute =
   AuthenticatedCoursesIndexRouteImport.update({
     id: '/courses/',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/spaces': typeof AuthenticatedSpacesRoute
   '/study': typeof AuthenticatedStudyRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/updates': typeof AuthenticatedUpdatesRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/courses/': typeof AuthenticatedCoursesIndexRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/spaces': typeof AuthenticatedSpacesRoute
   '/study': typeof AuthenticatedStudyRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/updates': typeof AuthenticatedUpdatesRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/courses': typeof AuthenticatedCoursesIndexRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_authenticated/spaces': typeof AuthenticatedSpacesRoute
   '/_authenticated/study': typeof AuthenticatedStudyRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/_authenticated/updates': typeof AuthenticatedUpdatesRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/api/jobs/canvas-sync': typeof ApiJobsCanvasSyncRoute
   '/_authenticated/courses/': typeof AuthenticatedCoursesIndexRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/spaces'
     | '/study'
     | '/tasks'
+    | '/updates'
     | '/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/courses/'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/spaces'
     | '/study'
     | '/tasks'
+    | '/updates'
     | '/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/courses'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/_authenticated/spaces'
     | '/_authenticated/study'
     | '/_authenticated/tasks'
+    | '/_authenticated/updates'
     | '/_authenticated/courses/$courseId'
     | '/api/jobs/canvas-sync'
     | '/_authenticated/courses/'
@@ -375,6 +387,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/updates': {
+      id: '/_authenticated/updates'
+      path: '/updates'
+      fullPath: '/updates'
+      preLoaderRoute: typeof AuthenticatedUpdatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/courses/': {
       id: '/_authenticated/courses/'
       path: '/courses'
@@ -411,6 +430,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSpacesRoute: typeof AuthenticatedSpacesRoute
   AuthenticatedStudyRoute: typeof AuthenticatedStudyRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
+  AuthenticatedUpdatesRoute: typeof AuthenticatedUpdatesRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedCoursesIndexRoute: typeof AuthenticatedCoursesIndexRoute
 }
@@ -427,6 +447,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSpacesRoute: AuthenticatedSpacesRoute,
   AuthenticatedStudyRoute: AuthenticatedStudyRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
+  AuthenticatedUpdatesRoute: AuthenticatedUpdatesRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedCoursesIndexRoute: AuthenticatedCoursesIndexRoute,
 }
