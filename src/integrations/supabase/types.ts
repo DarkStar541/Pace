@@ -751,10 +751,6 @@ export type Database = {
           user_id: string
         }[]
       }
-      pace_consume_canvas_job: {
-        Args: { p_ticket: string }
-        Returns: boolean
-      }
       pace_claim_deadline_push: {
         Args: { p_now: string }
         Returns: {
@@ -764,6 +760,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      pace_consume_canvas_job: { Args: { p_ticket: string }; Returns: boolean }
       pace_consume_canvas_quota: {
         Args: { p_user_id: string }
         Returns: boolean
@@ -790,10 +787,6 @@ export type Database = {
         Args: { p_member: string; p_space: string }
         Returns: undefined
       }
-      pace_study_member_names: {
-        Args: { p_space: string }
-        Returns: { user_id: string; display_name: string | null }[]
-      }
       pace_revoke_space_invites: {
         Args: { p_space: string }
         Returns: undefined
@@ -811,6 +804,13 @@ export type Database = {
       pace_skip_task_occurrence: {
         Args: { p_next_due: string; p_next_planned: string; p_task: string }
         Returns: undefined
+      }
+      pace_study_member_names: {
+        Args: { p_space: string }
+        Returns: {
+          display_name: string
+          user_id: string
+        }[]
       }
       pace_submit_feedback: {
         Args: {
