@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import type { Profile } from "@/lib/db";
 import {
   applyWorkspaceTheme,
@@ -22,10 +29,12 @@ function cachedTheme(userId: string) {
 export function AppearanceProvider({
   profile,
   userId,
+  saveBeforeSignOut,
   children,
 }: {
   profile: Profile | null | undefined;
   userId: string;
+  saveBeforeSignOut: MutableRefObject<(() => Promise<boolean>) | null>;
   children: ReactNode;
 }) {
   const [cached] = useState(() => cachedTheme(userId));
@@ -61,7 +70,7 @@ export function AppearanceProvider({
   }, [active, systemDark]);
 
   return (
-    <WorkspaceAppearance value={{ saved, draft, setDraft, systemDark }}>
+    <WorkspaceAppearance value={{ saved, draft, setDraft, systemDark, saveBeforeSignOut }}>
       {children}
     </WorkspaceAppearance>
   );

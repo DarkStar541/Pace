@@ -1,3 +1,4 @@
+import { PaceSelect } from "@/components/ui/pace-select";
 import { type FormEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -249,22 +250,17 @@ export function CanvasImport() {
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid min-w-0 flex-1 gap-1 text-sm">
                 Canvas course
-                <select
-                  className="h-10 min-w-0 rounded-md border border-input bg-background px-3"
+                <PaceSelect
+                  label="Canvas course"
+                  placeholder="Choose a course"
                   value={picked}
                   disabled={loading !== null}
-                  onChange={(event) => {
-                    setCourseId(event.target.value);
+                  options={catalog.courses.map((entry) => ({ value: entry.id, label: entry.name }))}
+                  onChange={(value) => {
+                    setCourseId(value);
                     clearPreview();
                   }}
-                >
-                  <option value="">Choose a course</option>
-                  {catalog.courses.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <Button onClick={() => void loadAssignments()} disabled={!course || loading !== null}>
                 {loading === "assignments" ? "Loading…" : "Preview assignments"}
@@ -284,18 +280,19 @@ export function CanvasImport() {
                 ) : (
                   <label className="grid gap-1 text-sm">
                     Where to save
-                    <select
-                      className="h-10 rounded-md border border-input bg-background px-3"
+                    <PaceSelect
+                      label="Where to save"
                       value={existing}
-                      onChange={(event) => setExisting(event.target.value)}
-                    >
-                      <option value="">Create a Pace course for {course.name}</option>
-                      {known.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          Link to {entry.name}
-                        </option>
-                      ))}
-                    </select>
+                      disabled={loading !== null}
+                      options={[
+                        { value: "", label: `Create a Pace course for ${course.name}` },
+                        ...known.map((entry) => ({
+                          value: entry.id,
+                          label: `Link to ${entry.name}`,
+                        })),
+                      ]}
+                      onChange={setExisting}
+                    />
                   </label>
                 )}
                 {preview.truncated && (

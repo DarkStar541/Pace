@@ -1,3 +1,4 @@
+import { PaceSelect } from "@/components/ui/pace-select";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
@@ -96,20 +97,15 @@ function FeedbackPage() {
         <fieldset className="grid gap-4" disabled={pending}>
           <label className="grid gap-1.5 text-sm font-medium">
             Category
-            <select
+            <PaceSelect
               required
-              aria-label="Category"
+              label="Category"
+              placeholder="Select a category"
               value={fields.category}
-              className="h-10 rounded-md border border-input bg-background px-3 text-foreground"
-              onChange={(event) => change({ category: event.target.value })}
-            >
-              <option value="">Select a category</option>
-              {categories.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              disabled={pending}
+              onChange={(category) => change({ category })}
+              options={categories.map(([value, label]) => ({ value, label }))}
+            />
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
             Short title

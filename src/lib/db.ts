@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import type { ThemeSettings } from "@/lib/theme";
+import type { SettingsPatch } from "@/lib/account-settings";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { nextInstanceDates } from "./recurrence";
@@ -144,22 +144,21 @@ export function useSave(table: TableName) {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
-export function useSaveAppearance() {
+export function useSaveAccountSettings() {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, settings }: { userId: string; settings: ThemeSettings }) => {
-      const result = await supabase.from("profiles")
-        .update({ theme: settings.mode, appearance: settings.appearance })
-        .eq("id", userId).select("id,theme,appearance").single();
-      if (!result.error) return result.data;
-      if (result.error.code === "PGRST204" || result.error.code === "42703") {
+    mutationFn: async ({ userId, patch }: { userId: string; patch: SettingsPatch }) => {
+      const { data, error } = await supabase.from("profiles").update(patch).eq("id", userId).select("*").single();
+      if (!error && data?.id === userId) return data;
+      if ((error?.code === "PGRST204" || error?.code === "42703") && "appearance" in patch) {
         throw new Error("Appearance storage is missing. Apply 0016_appearance.sql in Lovable, then try again.");
       }
-      throw new Error("Pace couldn’t confirm that your appearance was saved. Please try again.");
+      throw new Error("Pace couldn’t save these settings. Try again.");
     },
     onSuccess: async (saved) => {
+      if (cache.getQueryData(profileQuery.queryKey)?.id !== saved.id) return;
       await cache.cancelQueries({ queryKey: profileQuery.queryKey });
-      cache.setQueryData(profileQuery.queryKey, (old) => old?.id === saved.id ? { ...old, ...saved } : old);
+      cache.setQueryData(profileQuery.queryKey, (old) => old?.id === saved.id ? saved : old);
     },
   });
 }

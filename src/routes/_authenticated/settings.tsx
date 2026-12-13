@@ -1,27 +1,61 @@
 import { BrowserNotificationSettings } from "@/components/browser-notifications";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useProfile, useSave } from "@/lib/db";
+import { useProfile, useSaveAccountSettings, type Profile } from "@/lib/db";
+import { appearanceIssues, defaultTheme, useWorkspaceAppearance } from "@/lib/theme";
+import {
+  clearPendingSettings,
+  fieldDefaults,
+  queueSettings,
+  readPendingSettings,
+  settingsFields,
+  settingsPatch,
+  type SettingsFields,
+} from "@/lib/account-settings";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { PRIORITIES } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { QueryState } from "@/components/query-state";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Settings — Pace" }, { name: "description", content: "Profile, theme and task defaults." }, { property: "og:title", content: "Settings — Pace" }, { property: "og:description", content: "Profile, theme and task defaults." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({
+    meta: [
+      { title: "Settings — Pace" },
+      { name: "description", content: "Profile, theme and task defaults." },
+      { property: "og:title", content: "Settings — Pace" },
+      { property: "og:description", content: "Profile, theme and task defaults." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: SettingsPage,
 });
 
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
-const zones = typeof Intl.supportedValuesOf === "function"
-  ? Intl.supportedValuesOf("timeZone")
-  : ["UTC", "America/Denver", "America/Los_Angeles", "America/Chicago", "America/New_York", "Europe/London", "Asia/Kolkata"];
+const zones =
+  typeof Intl.supportedValuesOf === "function"
+    ? Intl.supportedValuesOf("timeZone")
+    : [
+        "UTC",
+        "America/Denver",
+        "America/Los_Angeles",
+        "America/Chicago",
+        "America/New_York",
+        "Europe/London",
+        "Asia/Kolkata",
+      ];
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -37,16 +71,111 @@ const UPCOMING = [
 function SettingsPage() {
   const profileQuery = useProfile();
   const { data: profile } = profileQuery;
-  const save = useSave("profiles");
-  const [f, setF] = useState({ display_name: "", school: "", timezone: "UTC", default_task_view: "list", default_priority: "medium", default_duration_minutes: "60", week_starts_on: "1", focus_minutes: "25", short_break_minutes: "5", long_break_minutes: "15", long_break_every: "4" });
-  const lastHydration = useRef("");
+  if (profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your settings…" />;
+  if (profileQuery.error)
+    return <QueryState error={profileQuery.error} onRetry={() => void profileQuery.refetch()} />;
+  if (!profile)
+    return (
+      <QueryState
+        error={new Error("Your profile is unavailable. Please sign in again.")}
+        onRetry={() => void profileQuery.refetch()}
+      />
+    );
+  return <AccountSettings key={profile.id} profile={profile} />;
+}
+
+function AccountSettings({ profile }: { profile: Profile }) {
+  const { draft, saved, setDraft, systemDark, saveBeforeSignOut } = useWorkspaceAppearance();
+  const save = useSaveAccountSettings();
+  const [fields, setFields] = useState<Partial<SettingsFields>>({});
+  const f = { ...settingsFields(profile), ...fields };
+  const set = (key: keyof SettingsFields) => (event: { target: { value: string } }) =>
+    setFields((current) => ({ ...current, [key]: event.target.value }));
+  const appearance = draft && JSON.stringify(draft) !== JSON.stringify(saved) ? draft : null;
+  const contrastError = appearance && appearanceIssues(appearance, systemDark).length > 0;
+  const patch = settingsPatch(profile, fields, contrastError ? null : appearance);
+  const dirty = Object.keys(patch).length > 0 || !!contrastError;
+  const current = useRef({ patch, dirty, contrastError });
+  useLayoutEffect(() => {
+    current.current = { patch, dirty, contrastError };
+  });
+  const [notice, setNotice] = useState<{ message: string; error: boolean }>();
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const { mutateAsync } = save;
+  const userId = profile.id;
+
+  const apply = useCallback((): Promise<boolean> => {
+    if (inFlight.current) return inFlight.current;
+    const change = current.current;
+    if (!change.dirty) return Promise.resolve(true);
+    if (change.contrastError) {
+      toast.error("Fix the color contrast or restore your saved settings before leaving.");
+      return Promise.resolve(false);
+    }
+    const queued = readPendingSettings(userId);
+    const operation = mutateAsync({ userId, patch: { ...queued?.patch, ...change.patch } })
+      .then(() => {
+        if (queued) clearPendingSettings(userId, queued.id);
+        current.current = { patch: {}, dirty: false, contrastError: false };
+        setFields({});
+        setDraft(null);
+        setNotice({ message: "Settings saved to your account.", error: false });
+        return true;
+      })
+      .catch((error: unknown) => {
+        const message =
+          error instanceof Error ? error.message : "Pace couldn’t save these settings.";
+        setNotice({ message, error: true });
+        toast.error(message);
+        return false;
+      })
+      .finally(() => {
+        inFlight.current = null;
+      });
+    inFlight.current = operation;
+    return operation;
+  }, [mutateAsync, setDraft, userId]);
+
+  useBlocker({
+    shouldBlockFn: async ({ current: from, next }) => {
+      if (from.pathname === next.pathname || !current.current.dirty) return false;
+      const saved = await apply();
+      if (saved) toast.success("Settings saved");
+      return !saved;
+    },
+    enableBeforeUnload: false,
+  });
+
+  useLayoutEffect(() => {
+    saveBeforeSignOut.current = apply;
+    const onPageHide = () => {
+      const { patch } = current.current;
+      if (Object.keys(patch).length) queueSettings(userId, patch);
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      saveBeforeSignOut.current = null;
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [apply, saveBeforeSignOut, userId]);
+
+  function restore(defaults: boolean) {
+    clearPendingSettings(userId);
+    setFields(defaults ? { ...fieldDefaults, display_name: f.display_name, school: f.school } : {});
+    setDraft(defaults ? defaultTheme : null);
+    setNotice(
+      defaults ? undefined : { message: "Restored your last saved settings.", error: false },
+    );
+  }
+
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches
-      || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
     setIsInstalled(standalone);
 
     const onBeforeInstall = (event: Event) => {
@@ -81,133 +210,302 @@ function SettingsPage() {
     }
   }
 
-  useEffect(() => {
-    if (!profile) return;
-    const fields = {
-      display_name: profile.display_name ?? "", school: profile.school ?? "", timezone: profile.timezone,
-      default_task_view: profile.default_task_view, default_priority: profile.default_priority,
-      default_duration_minutes: String(profile.default_duration_minutes), week_starts_on: String(profile.week_starts_on),
-      focus_minutes: String(profile.focus_minutes), short_break_minutes: String(profile.short_break_minutes), long_break_minutes: String(profile.long_break_minutes), long_break_every: String(profile.long_break_every),
-    };
-    const signature = JSON.stringify([profile.id, fields]);
-    if (signature === lastHydration.current) return;
-    lastHydration.current = signature;
-    setF(fields);
-  }, [profile]);
-
-  if (profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your settings…" />;
-  if (profileQuery.error) return <QueryState error={profileQuery.error} onRetry={() => { void profileQuery.refetch(); }} />;
-  if (!profile) return <QueryState error={new Error("Your profile is unavailable. Please sign in again.")} onRetry={() => { void profileQuery.refetch(); }} />;
-  // Keep the saved zone selectable even if the browser omits a legacy IANA alias.
+  // Keep a saved legacy time-zone alias selectable.
   const timezoneOptions = [...new Set([...zones, profile.timezone])].filter(Boolean).sort();
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    await save.mutateAsync({
-      id: profile!.id, display_name: f.display_name.slice(0, 80) || null, school: f.school.slice(0, 120) || null, timezone: f.timezone,
-      default_task_view: f.default_task_view, default_priority: f.default_priority,
-      default_duration_minutes: Math.max(5, Math.min(600, parseInt(f.default_duration_minutes) || 60)), week_starts_on: +f.week_starts_on,
-      focus_minutes: Math.max(5, Math.min(180, parseInt(f.focus_minutes) || 25)), short_break_minutes: Math.max(1, Math.min(60, parseInt(f.short_break_minutes) || 5)),
-      long_break_minutes: Math.max(1, Math.min(60, parseInt(f.long_break_minutes) || 15)), long_break_every: Math.max(2, Math.min(12, parseInt(f.long_break_every) || 4)),
-    });
-    toast.success("Settings saved");
-  }
 
   return (
     <div className="max-w-2xl">
       <div className="page-intro mb-8 border-b border-border/70 pb-6">
         <div>
-          <h1 className="text-5xl font-semibold">Settings<span className="text-primary">.</span></h1>
-          <p className="mt-2 text-sm text-muted-foreground">Shape your workspace around the way you study.</p>
+          <h1 className="text-5xl font-semibold">
+            Settings<span className="text-primary">.</span>
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Shape your workspace around the way you study.
+          </p>
         </div>
-        <Button asChild variant="outline" size="sm"><Link to="/feedback">Send feedback or report a bug</Link></Button>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/feedback">Send feedback or report a bug</Link>
+        </Button>
       </div>
-      <AppearanceSettings userId={profile.id} />
-      <form onSubmit={submit} className="space-y-6">
-        <Card title="Profile">
-          <Row label="Display name"><Input value={f.display_name} onChange={set("display_name")} /></Row>
-          <Row label="School"><Input value={f.school} onChange={set("school")} /></Row>
-          <Row label="Time zone">
-            <Select value={f.timezone} onValueChange={(value) => setF((p) => ({ ...p, timezone: value }))}><SelectTrigger className={sel}><SelectValue placeholder="Choose a time zone" /></SelectTrigger><SelectContent className="max-h-80">{timezoneOptions.map((z) => <SelectItem key={z} value={z}>{z.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select>
-          </Row>
-        </Card>
-        <Card title="Calendar defaults">
-          <Row label="Week starts on">
-            <Select value={f.week_starts_on} onValueChange={(value) => setF((p) => ({ ...p, week_starts_on: value }))}><SelectTrigger className={sel}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">Monday</SelectItem><SelectItem value="0">Sunday</SelectItem></SelectContent></Select>
-          </Row>
-        </Card>
-        <Card title="Install Pace on your phone">
-          <p className="text-sm text-muted-foreground">Add Pace to your home screen for a full-screen app experience and faster access to task capture. Sign in with the same account you use on the web.</p>
-          {isInstalled ? (
-            <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm font-medium">Pace is installed on this device.</p>
-          ) : installPrompt ? (
-            <Button type="button" onClick={installPace} disabled={installing} className="w-full sm:w-auto">
-              {installing ? "Opening install prompt…" : "Install Pace"}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void apply();
+        }}
+        className="space-y-6"
+      >
+        <div className="sticky top-0 z-10 grid gap-2 border-b border-border bg-background py-3">
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={!dirty || !!contrastError || save.isPending}>
+              {save.isPending ? "Saving…" : "Save now"}
             </Button>
-          ) : null}
-          <div className="rounded-lg border border-border bg-muted/40 p-3">
-            <p className="text-sm font-medium">iPhone or iPad</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-              <li>Open <a className="font-medium text-foreground underline underline-offset-4" href="https://paces.lovable.app">paces.lovable.app</a> in Safari.</li>
-              <li>Tap Share, then Add to Home Screen.</li>
-              <li>Leave “Open as Web App” enabled, then tap Add.</li>
-            </ol>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!dirty || save.isPending}
+              onClick={() => restore(false)}
+            >
+              Restore last saved
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={save.isPending}
+              onClick={() => restore(true)}
+            >
+              Reset to defaults
+            </Button>
           </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-3">
-            <p className="text-sm font-medium">Android</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-              <li>Open Pace in Chrome.</li>
-              <li>Open the browser menu and choose Install app (or Add to Home screen).</li>
-              <li>Confirm the installation.</li>
-            </ol>
-          </div>
-          <p className="text-xs text-muted-foreground">Pace uses the same online account and data as the website. Offline task creation and native app-store distribution are not enabled yet.</p>
-        </Card>
-        <Card title="Browser notifications"><BrowserNotificationSettings profileId={profile.id} /></Card>
-        <Card title="Focus defaults">
-          <Row label="Focus session"><Input aria-label="Focus session minutes" type="number" min={5} max={180} value={f.focus_minutes} onChange={set("focus_minutes")} /></Row>
-          <Row label="Short break"><Input aria-label="Short break minutes" type="number" min={1} max={60} value={f.short_break_minutes} onChange={set("short_break_minutes")} /></Row>
-          <Row label="Long break"><Input aria-label="Long break minutes" type="number" min={1} max={60} value={f.long_break_minutes} onChange={set("long_break_minutes")} /></Row>
-          <Row label="Sessions before a long break"><Input aria-label="Sessions before a long break" type="number" min={2} max={12} value={f.long_break_every} onChange={set("long_break_every")} /></Row>
-        </Card>
-        <Card title="Task defaults">
-          <Row label="Default task view">
-            <Select value={f.default_task_view} onValueChange={(value) => setF((p) => ({ ...p, default_task_view: value }))}><SelectTrigger className={sel}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="list">List</SelectItem><SelectItem value="board">Board</SelectItem><SelectItem value="calendar">Calendar</SelectItem></SelectContent></Select>
-          </Row>
-          <Row label="Default priority">
-            <Select value={f.default_priority} onValueChange={(value) => setF((p) => ({ ...p, default_priority: value }))}><SelectTrigger className={sel}><SelectValue /></SelectTrigger><SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}</SelectContent></Select>
-          </Row>
-          <Row label="Default estimate (min)"><Input type="number" min={5} max={600} value={f.default_duration_minutes} onChange={set("default_duration_minutes")} /></Row>
-        </Card>
-        <Button type="submit" disabled={save.isPending}>Save settings</Button>
+          <p role={notice?.error ? "alert" : "status"} className="text-sm text-muted-foreground">
+            {save.isPending
+              ? "Saving your settings…"
+              : dirty && !notice?.error
+                ? "Unsaved changes. Pace saves them when you leave Settings."
+                : (notice?.message ?? "Your settings save automatically when you leave this page.")}
+          </p>
+        </div>
+        <fieldset disabled={save.isPending} className="space-y-6">
+          <AppearanceSettings />
+          <Card title="Profile">
+            <Row label="Display name">
+              <Input
+                aria-label="Display name"
+                value={f.display_name}
+                onChange={set("display_name")}
+              />
+            </Row>
+            <Row label="School">
+              <Input aria-label="School" value={f.school} onChange={set("school")} />
+            </Row>
+            <Row label="Time zone">
+              <Select
+                value={f.timezone}
+                onValueChange={(value) => setFields((p) => ({ ...p, timezone: value }))}
+              >
+                <SelectTrigger aria-label="Time zone" className={sel}>
+                  <SelectValue placeholder="Choose a time zone" />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  {timezoneOptions.map((z) => (
+                    <SelectItem key={z} value={z}>
+                      {z.replaceAll("_", " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Row>
+          </Card>
+          <Card title="Calendar defaults">
+            <Row label="Week starts on">
+              <Select
+                value={f.week_starts_on}
+                onValueChange={(value) => setFields((p) => ({ ...p, week_starts_on: value }))}
+              >
+                <SelectTrigger aria-label="Week starts on" className={sel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Monday</SelectItem>
+                  <SelectItem value="0">Sunday</SelectItem>
+                </SelectContent>
+              </Select>
+            </Row>
+          </Card>
+          <Card title="Install Pace on your phone">
+            <p className="text-sm text-muted-foreground">
+              Add Pace to your home screen for a full-screen app experience and faster access to
+              task capture. Sign in with the same account you use on the web.
+            </p>
+            {isInstalled ? (
+              <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm font-medium">
+                Pace is installed on this device.
+              </p>
+            ) : installPrompt ? (
+              <Button
+                type="button"
+                onClick={installPace}
+                disabled={installing}
+                className="w-full sm:w-auto"
+              >
+                {installing ? "Opening install prompt…" : "Install Pace"}
+              </Button>
+            ) : null}
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <p className="text-sm font-medium">iPhone or iPad</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                <li>
+                  Open{" "}
+                  <a
+                    className="font-medium text-foreground underline underline-offset-4"
+                    href="https://paces.lovable.app"
+                  >
+                    paces.lovable.app
+                  </a>{" "}
+                  in Safari.
+                </li>
+                <li>Tap Share, then Add to Home Screen.</li>
+                <li>Leave “Open as Web App” enabled, then tap Add.</li>
+              </ol>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <p className="text-sm font-medium">Android</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                <li>Open Pace in Chrome.</li>
+                <li>Open the browser menu and choose Install app (or Add to Home screen).</li>
+                <li>Confirm the installation.</li>
+              </ol>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Pace uses the same online account and data as the website. Offline task creation and
+              native app-store distribution are not enabled yet.
+            </p>
+          </Card>
+          <Card title="Browser notifications">
+            <BrowserNotificationSettings profileId={profile.id} />
+          </Card>
+          <Card title="Focus defaults">
+            <Row label="Focus session">
+              <Input
+                aria-label="Focus session minutes"
+                type="number"
+                min={5}
+                max={180}
+                value={f.focus_minutes}
+                onChange={set("focus_minutes")}
+              />
+            </Row>
+            <Row label="Short break">
+              <Input
+                aria-label="Short break minutes"
+                type="number"
+                min={1}
+                max={60}
+                value={f.short_break_minutes}
+                onChange={set("short_break_minutes")}
+              />
+            </Row>
+            <Row label="Long break">
+              <Input
+                aria-label="Long break minutes"
+                type="number"
+                min={1}
+                max={60}
+                value={f.long_break_minutes}
+                onChange={set("long_break_minutes")}
+              />
+            </Row>
+            <Row label="Sessions before a long break">
+              <Input
+                aria-label="Sessions before a long break"
+                type="number"
+                min={2}
+                max={12}
+                value={f.long_break_every}
+                onChange={set("long_break_every")}
+              />
+            </Row>
+          </Card>
+          <Card title="Task defaults">
+            <Row label="Default task view">
+              <Select
+                value={f.default_task_view}
+                onValueChange={(value) => setFields((p) => ({ ...p, default_task_view: value }))}
+              >
+                <SelectTrigger aria-label="Default task view" className={sel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="list">List</SelectItem>
+                  <SelectItem value="board">Board</SelectItem>
+                  <SelectItem value="calendar">Calendar</SelectItem>
+                </SelectContent>
+              </Select>
+            </Row>
+            <Row label="Default priority">
+              <Select
+                value={f.default_priority}
+                onValueChange={(value) => setFields((p) => ({ ...p, default_priority: value }))}
+              >
+                <SelectTrigger aria-label="Default priority" className={sel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PRIORITIES.map((p) => (
+                    <SelectItem key={p} value={p} className="capitalize">
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Row>
+            <Row label="Default estimate (min)">
+              <Input
+                type="number"
+                min={5}
+                max={600}
+                aria-label="Default estimate (min)"
+                value={f.default_duration_minutes}
+                onChange={set("default_duration_minutes")}
+              />
+            </Row>
+          </Card>
+        </fieldset>
       </form>
 
       <Card title="Study workspace" className="mt-6">
         <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline"><Link to="/study">Study tools</Link></Button>
-          <Button asChild size="sm" variant="outline"><Link to="/spaces">Study spaces</Link></Button>
-          <Button asChild size="sm" variant="outline"><Link to="/calendar">Calendar import and export</Link></Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/study">Study tools</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/spaces">Study spaces</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/calendar">Calendar import and export</Link>
+          </Button>
         </div>
       </Card>
       <Card title="Coming next" className="mt-10">
-        <p className="text-sm text-muted-foreground">These aren't connected yet — they'll appear here as each stage ships.</p>
+        <p className="text-sm text-muted-foreground">
+          These aren't connected yet — they'll appear here as each stage ships.
+        </p>
         <ul className="mt-2 divide-y divide-border">
-          {UPCOMING.map(([n, s]) => <li key={n} className="flex items-center justify-between py-2 text-sm">{n}<Badge variant="secondary">{s}</Badge></li>)}
+          {UPCOMING.map(([n, s]) => (
+            <li key={n} className="flex items-center justify-between py-2 text-sm">
+              {n}
+              <Badge variant="secondary">{s}</Badge>
+            </li>
+          ))}
         </ul>
       </Card>
     </div>
   );
 }
 
-function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+function Card({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <section className={`rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}>
+    <section
+      className={`rounded-2xl border border-border bg-card p-5 shadow-card ${className ?? ""}`}
+    >
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       <div className="space-y-4">{children}</div>
     </section>
   );
 }
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="grid items-center gap-1.5 sm:grid-cols-[180px_1fr]"><Label className="text-sm text-muted-foreground">{label}</Label>{children}</div>;
+  return (
+    <div className="grid items-center gap-1.5 sm:grid-cols-[180px_1fr]">
+      <Label className="text-sm text-muted-foreground">{label}</Label>
+      {children}
+    </div>
+  );
 }

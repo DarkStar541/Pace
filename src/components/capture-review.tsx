@@ -1,3 +1,4 @@
+import { PaceSelect } from "@/components/ui/pace-select";
 import type { FormEvent } from "react";
 import type { useCaptureReview } from "@/hooks/use-capture-review";
 import type { CaptureDraft } from "@/lib/quick-capture";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-const control = "h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm";
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const label = (value: string) => value[0]?.toUpperCase() + value.slice(1);
 
@@ -70,59 +70,47 @@ export function CaptureReview({
               )}
               <label className="grid min-w-0 gap-1 text-xs">
                 Course
-                <select
-                  className={control}
-                  aria-label="Course"
-                  value={draft.courseUnresolved ? "__choose" : draft.courseId}
-                  onChange={(event) =>
-                    change({ courseId: event.target.value, courseUnresolved: false })
+                <PaceSelect
+                  label="Course"
+                  placeholder="Choose a course"
+                  disabled={working !== null}
+                  value={draft.courseUnresolved ? "" : draft.courseId || "none"}
+                  onChange={(courseId) =>
+                    change({
+                      courseId: courseId === "none" ? "" : courseId,
+                      courseUnresolved: false,
+                    })
                   }
-                >
-                  {draft.courseUnresolved && (
-                    <option disabled value="__choose">
-                      Choose a course
-                    </option>
-                  )}
-                  <option value="">No course</option>
-                  {courses
-                    .filter((course) => !course.archived)
-                    .map((course) => (
-                      <option key={course.id} value={course.id}>
-                        {course.code ? `${course.code} · ` : ""}
-                        {course.name}
-                      </option>
-                    ))}
-                </select>
+                  options={[
+                    { value: "none", label: "No course" },
+                    ...courses
+                      .filter((course) => !course.archived)
+                      .map((course) => ({
+                        value: course.id,
+                        label: course.code ? `${course.code} · ${course.name}` : course.name,
+                      })),
+                  ]}
+                />
               </label>
               <label className="grid min-w-0 gap-1 text-xs">
                 Task type
-                <select
-                  className={control}
-                  aria-label="Task type"
+                <PaceSelect
+                  label="Task type"
                   value={draft.taskType}
-                  onChange={(event) => change({ taskType: event.target.value })}
-                >
-                  {TASK_TYPES.map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
+                  disabled={working !== null}
+                  onChange={(taskType) => change({ taskType })}
+                  options={TASK_TYPES.map((value) => ({ value, label: label(value) }))}
+                />
               </label>
               <label className="grid min-w-0 gap-1 text-xs">
                 Priority
-                <select
-                  className={control}
-                  aria-label="Priority"
+                <PaceSelect
+                  label="Priority"
                   value={draft.priority}
-                  onChange={(event) => change({ priority: event.target.value })}
-                >
-                  {PRIORITIES.map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
+                  disabled={working !== null}
+                  onChange={(priority) => change({ priority })}
+                  options={PRIORITIES.map((value) => ({ value, label: label(value) }))}
+                />
               </label>
               <label className="grid min-w-0 gap-1 text-xs">
                 Deadline
@@ -167,24 +155,19 @@ export function CaptureReview({
               </label>
               <label className="grid min-w-0 gap-1 text-xs">
                 Repeat
-                <select
-                  className={control}
-                  aria-label="Repeat"
+                <PaceSelect
+                  label="Repeat"
                   value={draft.recurrence}
-                  onChange={(event) =>
+                  disabled={working !== null}
+                  onChange={(recurrence) =>
                     change({
-                      recurrence: event.target.value as CaptureDraft["recurrence"],
+                      recurrence: recurrence as CaptureDraft["recurrence"],
                       recurrenceInterval: 1,
                       recurrenceDays: [],
                     })
                   }
-                >
-                  {RECURRENCE_OPTIONS.map(({ id, label }) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  options={RECURRENCE_OPTIONS.map(({ id, label }) => ({ value: id, label }))}
+                />
               </label>
               {draft.recurrence !== "none" && (
                 <>

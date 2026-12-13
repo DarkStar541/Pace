@@ -1,10 +1,11 @@
 import { DeadlineNotifications } from "@/components/browser-notifications";
 import { getRouteApi, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, MessageSquare, Plus, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useProfile } from "@/lib/db";
+import { useProfile, useSaveAccountSettings } from "@/lib/db";
+import { clearPendingSettings, readPendingSettings } from "@/lib/account-settings";
 import { AppearanceProvider } from "@/components/appearance-provider";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -41,6 +42,29 @@ export function AppShell() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
+  const saveBeforeSignOut = useRef<(() => Promise<boolean>) | null>(null);
+  const { mutate: recover } = useSaveAccountSettings();
+  const profileId = profile?.id;
+  useEffect(() => {
+    if (!profileId) return;
+    function restore() {
+      if (!profileId) return;
+      const pending = readPendingSettings(profileId);
+      if (!pending) return;
+      recover({ userId: profileId, patch: pending.patch }, {
+        onSuccess: () => {
+          clearPendingSettings(profileId, pending.id);
+          toast.success("Settings saved");
+        },
+        onError: () => toast.error("Pace couldn’t finish saving your changes. Reload to retry when you’re online."),
+      });
+    }
+    restore();
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) restore(); };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [profileId, recover]);
+
   // Keyboard shortcut: "n" opens new task (ignored while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,6 +80,7 @@ export function AppShell() {
   }, []);
 
   async function signOut() {
+    if (saveBeforeSignOut.current && !await saveBeforeSignOut.current()) return;
     // Stop this browser's subscription before invalidating its account session.
     const { disableWebPush } = await import("@/lib/web-push");
     await Promise.race([disableWebPush().catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
@@ -72,7 +97,7 @@ export function AppShell() {
   const initial = (profile?.display_name ?? "P").trim().charAt(0).toUpperCase() || "P";
 
   return (
-    <AppearanceProvider key={user.id} profile={profile} userId={user.id}>
+    <AppearanceProvider key={user.id} profile={profile} userId={user.id} saveBeforeSignOut={saveBeforeSignOut}>
     <div className="min-h-screen bg-background">
       {profile && <DeadlineNotifications profileId={profile.id} timeZone={profile.timezone} />}
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-[15.5rem] flex-col overflow-y-auto overscroll-contain px-5 py-7">

@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type MutableRefObject } from "react";
 import { z } from "zod";
 
 export type Theme = "light" | "dark" | "system";
@@ -34,7 +34,7 @@ const colorOverrides = z
     border: color.optional(),
   })
   .strict();
-const appearanceSchema = z
+export const appearanceSchema = z
   .object({
     preset: z.enum(["minimal", "midnight", "ocean", "forest", "light", "dark"]),
     colors: z.object({ light: colorOverrides, dark: colorOverrides }).strict(),
@@ -354,6 +354,7 @@ const context = createContext<{
   draft: ThemeSettings | null;
   setDraft(value: ThemeSettings | null): void;
   systemDark: boolean;
+  saveBeforeSignOut: MutableRefObject<(() => Promise<boolean>) | null>;
 } | null>(null);
 export const WorkspaceAppearance = context.Provider;
 export function useWorkspaceAppearance() {
