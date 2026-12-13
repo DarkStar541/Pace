@@ -11,8 +11,46 @@ import {
   readTheme,
   type ThemeSettings,
 } from "@/lib/theme";
+import {
+  cachedAppearanceKey,
+  clearStartupAppearance,
+  initialThemeScript,
+} from "@/lib/theme-startup";
 
 describe("workspace appearance", () => {
+  it("paints the saved background for the active account before rendering the app", () => {
+    const sessionKey = "sb-pace-test-auth-token";
+    const root = document.documentElement;
+    const account = "active-account";
+    const cache = cachedAppearanceKey(account);
+    const startup = new Function(initialThemeScript("https://pace-test.invalid"));
+    try {
+      localStorage.setItem(
+        cache,
+        JSON.stringify({
+          mode: "dark",
+          appearance: { preset: "midnight", colors: { dark: { background: "#161829" } } },
+        }),
+      );
+      localStorage.setItem(sessionKey, JSON.stringify({ user: { id: account } }));
+      startup();
+      expect(root.classList.contains("dark")).toBe(true);
+      expect(root.style.getPropertyValue("--background")).toBe("#161829");
+      expect(root.style.colorScheme).toBe("dark");
+
+      clearStartupAppearance();
+      localStorage.setItem(sessionKey, JSON.stringify({ user: { id: "different-account" } }));
+      startup();
+      expect(root.classList.contains("dark")).toBe(false);
+      expect(root.style.getPropertyValue("--background")).toBe("");
+    } finally {
+      clearStartupAppearance();
+      localStorage.removeItem(cache);
+      localStorage.removeItem(sessionKey);
+      root.classList.remove("dark", "theme-neutral");
+    }
+  });
+
   it("normalizes pasted hex colors without accepting incomplete or non-hex values", () => {
     expect(normalizeHexColor("  25A1FE  ")).toBe("#25a1fe");
     expect(normalizeHexColor("#e0dfda")).toBe("#e0dfda");

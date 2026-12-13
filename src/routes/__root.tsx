@@ -15,6 +15,12 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { clearStartupAppearance, initialThemeScript } from "@/lib/theme-startup";
+
+const themeScript = initialThemeScript(
+  import.meta.env["VITE_SUPABASE_URL"] ||
+    (typeof process !== "undefined" ? process.env["SUPABASE_URL"] : undefined),
+);
 
 function NotFoundComponent() {
   return (
@@ -74,9 +80,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Public pages follow the device. The signed-in layout applies the account's saved appearance.
-const themeScript = `var r=document.documentElement;r.classList.add('theme-neutral');if(matchMedia('(prefers-color-scheme: dark)').matches)r.classList.add('dark');`;
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   staticData: { sitemap: false },
   head: () => ({
@@ -128,17 +131,29 @@ function RootComponent() {
   useEffect(() => { void registerPaceWorker(); }, []);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+    let activeUserId: string | null | undefined;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (event === "INITIAL_SESSION") {
+        if (activeUserId === undefined) activeUserId = nextUserId;
+        if (!nextUserId) {
+          clearStartupAppearance();
+          document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+        return;
+      }
+      if (event === "USER_UPDATED") {
+        void queryClient.invalidateQueries();
+        return;
+      }
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
+      if (nextUserId === activeUserId) return;
+      activeUserId = nextUserId;
 
       // Query keys are intentionally simple and not user-id-prefixed. Clear
       // every cached workspace record at an account boundary so switching
       // accounts can never briefly render the previous user's cached data.
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
-        queryClient.clear();
-      } else {
-        void queryClient.invalidateQueries();
-      }
+      queryClient.clear();
       void router.invalidate();
     });
     return () => data.subscription.unsubscribe();

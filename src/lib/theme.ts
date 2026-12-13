@@ -335,6 +335,7 @@ export function applyWorkspaceTheme(settings: ThemeSettings, systemDark: boolean
     "dark",
     settings.mode === "dark" || (settings.mode === "system" && systemDark),
   );
+  root.style.colorScheme = colorScheme(settings, systemDark);
   root.dataset["paceRadius"] = settings.appearance.radius;
   root.dataset["paceCards"] = settings.appearance.cards;
   root.dataset["paceDensity"] = settings.appearance.density;
@@ -342,6 +343,7 @@ export function applyWorkspaceTheme(settings: ThemeSettings, systemDark: boolean
   return () => {
     restore?.();
     root.classList.toggle("dark", systemDark);
+    root.style.removeProperty("color-scheme");
     delete root.dataset["paceRadius"];
     delete root.dataset["paceCards"];
     delete root.dataset["paceDensity"];

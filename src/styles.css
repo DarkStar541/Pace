@@ -1736,6 +1736,13 @@ html.theme-ember-aurora .projected-work-chip { border-color:color-mix(in oklab,v
 
 
 /* Neutral StudyOS design system — quiet, clear, and consistent. */
+html {
+  background-color: var(--background);
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
 :root {
   --radius: .75rem;
   --background: oklch(0.975 0.002 250);

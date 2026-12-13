@@ -84,6 +84,7 @@ function AccountSettings({ profile }: { profile: Profile }) {
   const { draft, saved, setDraft, systemDark, saveBeforeSignOut } = useWorkspaceAppearance();
   const save = useSaveAccountSettings();
   const [fields, setFields] = useState<Partial<SettingsFields>>({});
+  const [appearanceRevision, setAppearanceRevision] = useState(0);
   const f = { ...settingsFields(profile), ...fields };
   const set = (key: keyof SettingsFields) => (event: { target: { value: string } }) =>
     setFields((current) => ({ ...current, [key]: event.target.value }));
@@ -100,37 +101,39 @@ function AccountSettings({ profile }: { profile: Profile }) {
   const { mutateAsync } = save;
   const userId = profile.id;
 
-  const apply = useCallback((): Promise<boolean> => {
-    if (inFlight.current) return inFlight.current;
-    const change = current.current;
-    if (!change.dirty) return Promise.resolve(true);
-    if (change.contrastError) {
-      toast.error("Fix the color contrast or restore your saved settings before leaving.");
-      return Promise.resolve(false);
-    }
-    const queued = readPendingSettings(userId);
-    const operation = mutateAsync({ userId, patch: { ...queued?.patch, ...change.patch } })
-      .then(() => {
-        if (queued) clearPendingSettings(userId, queued.id);
-        current.current = { patch: {}, dirty: false, contrastError: false };
-        setFields({});
-        setDraft(null);
-        setNotice({ message: "Settings saved to your account.", error: false });
-        return true;
-      })
-      .catch((error: unknown) => {
-        const message =
-          error instanceof Error ? error.message : "Pace couldn’t save these settings.";
-        setNotice({ message, error: true });
-        toast.error(message);
-        return false;
-      })
-      .finally(() => {
-        inFlight.current = null;
-      });
-    inFlight.current = operation;
-    return operation;
-  }, [mutateAsync, setDraft, userId]);
+  const apply = useCallback(
+    (change = current.current): Promise<boolean> => {
+      if (inFlight.current) return inFlight.current;
+      if (!change.dirty) return Promise.resolve(true);
+      if (change.contrastError) {
+        toast.error("Fix the color contrast or restore your saved settings before leaving.");
+        return Promise.resolve(false);
+      }
+      const queued = readPendingSettings(userId);
+      const operation = mutateAsync({ userId, patch: { ...queued?.patch, ...change.patch } })
+        .then(() => {
+          if (queued) clearPendingSettings(userId, queued.id);
+          current.current = { patch: {}, dirty: false, contrastError: false };
+          setFields({});
+          setDraft(null);
+          setNotice({ message: "Settings saved to your account.", error: false });
+          return true;
+        })
+        .catch((error: unknown) => {
+          const message =
+            error instanceof Error ? error.message : "Pace couldn’t save these settings.";
+          setNotice({ message, error: true });
+          toast.error(message);
+          return false;
+        })
+        .finally(() => {
+          inFlight.current = null;
+        });
+      inFlight.current = operation;
+      return operation;
+    },
+    [mutateAsync, setDraft, userId],
+  );
 
   useBlocker({
     shouldBlockFn: async ({ current: from, next }) => {
@@ -157,11 +160,18 @@ function AccountSettings({ profile }: { profile: Profile }) {
 
   function restore(defaults: boolean) {
     clearPendingSettings(userId);
-    setFields(defaults ? { ...fieldDefaults, display_name: f.display_name, school: f.school } : {});
-    setDraft(defaults ? defaultTheme : null);
-    setNotice(
-      defaults ? undefined : { message: "Restored your last saved settings.", error: false },
-    );
+    setAppearanceRevision((revision) => revision + 1);
+    if (!defaults) {
+      setFields({});
+      setDraft(null);
+      setNotice({ message: "Restored your last saved settings.", error: false });
+      return;
+    }
+    const defaultsFields = { ...fieldDefaults, display_name: f.display_name, school: f.school };
+    const defaultsPatch = settingsPatch(profile, defaultsFields, defaultTheme);
+    setFields(defaultsFields);
+    setDraft(defaultTheme);
+    void apply({ patch: defaultsPatch, dirty: true, contrastError: false });
   }
 
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
@@ -207,7 +217,7 @@ function AccountSettings({ profile }: { profile: Profile }) {
   }
 
   // Keep a saved legacy time-zone alias selectable.
-  const timezoneOptions = [...new Set([...zones, profile.timezone])].filter(Boolean).sort();
+  const timezoneOptions = [...new Set(["UTC", ...zones, profile.timezone])].filter(Boolean).sort();
 
   return (
     <div className="max-w-2xl">
@@ -229,52 +239,56 @@ function AccountSettings({ profile }: { profile: Profile }) {
           </Button>
         </div>
       </div>
+      <div className="sticky top-0 z-10 mb-6 grid gap-2 border-b border-border bg-background py-3">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            onClick={() => void apply()}
+            disabled={!dirty || !!contrastError || save.isPending}
+          >
+            {save.isPending ? "Saving…" : "Save now"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() => restore(false)}
+          >
+            Restore last saved
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={save.isPending}
+            onClick={() => restore(true)}
+          >
+            Reset to defaults
+          </Button>
+          <div className="self-center">
+            <HelpHint label="saving and resetting settings">
+              Pace saves valid changes when you leave Settings. Restore last saved discards the
+              current edits. Reset to defaults saves the original preferences and keeps your name
+              and school.
+            </HelpHint>
+          </div>
+        </div>
+        <p role={notice?.error ? "alert" : "status"} className="text-sm text-muted-foreground">
+          {save.isPending
+            ? "Saving your settings…"
+            : dirty && !notice?.error
+              ? "Unsaved changes. Pace saves them when you leave Settings."
+              : (notice?.message ?? "Your settings save automatically when you leave this page.")}
+        </p>
+      </div>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void apply();
         }}
-        className="space-y-6"
       >
-        <div className="sticky top-0 z-10 grid gap-2 border-b border-border bg-background py-3">
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!dirty || !!contrastError || save.isPending}>
-              {save.isPending ? "Saving…" : "Save now"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!dirty || save.isPending}
-              onClick={() => restore(false)}
-            >
-              Restore last saved
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={save.isPending}
-              onClick={() => restore(true)}
-            >
-              Reset to defaults
-            </Button>
-            <div className="self-center">
-              <HelpHint label="saving and resetting settings">
-                Pace saves valid changes when you leave Settings. Restore last saved discards the
-                current edits. Reset to defaults previews the original settings and keeps your name
-                and school.
-              </HelpHint>
-            </div>
-          </div>
-          <p role={notice?.error ? "alert" : "status"} className="text-sm text-muted-foreground">
-            {save.isPending
-              ? "Saving your settings…"
-              : dirty && !notice?.error
-                ? "Unsaved changes. Pace saves them when you leave Settings."
-                : (notice?.message ?? "Your settings save automatically when you leave this page.")}
-          </p>
-        </div>
+        <button type="submit" hidden />
         <fieldset disabled={save.isPending} className="space-y-6">
-          <AppearanceSettings />
+          <AppearanceSettings key={appearanceRevision} />
           <Card title="Profile">
             <Row label="Display name">
               <Input

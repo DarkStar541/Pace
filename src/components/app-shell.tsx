@@ -43,7 +43,7 @@ function Wordmark() {
 
 export function AppShell() {
   const { user } = authenticated.useRouteContext();
-  const { data: profileRecord } = useProfile();
+  const { data: profileRecord, isPending: profileLoading } = useProfile();
   const profile = profileRecord?.id === user.id ? profileRecord : null;
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
@@ -104,7 +104,7 @@ export function AppShell() {
   const initial = (profile?.display_name ?? "P").trim().charAt(0).toUpperCase() || "P";
 
   return (
-    <AppearanceProvider key={user.id} profile={profile} userId={user.id} saveBeforeSignOut={saveBeforeSignOut}>
+    <AppearanceProvider key={user.id} profile={profile} loading={profileLoading || Boolean(profileRecord && !profile)} userId={user.id} saveBeforeSignOut={saveBeforeSignOut}>
     <div className="min-h-screen bg-background">
       {profile && <DeadlineNotifications profileId={profile.id} timeZone={profile.timezone} />}
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-[15.5rem] flex-col overflow-y-auto overscroll-contain px-5 py-7">

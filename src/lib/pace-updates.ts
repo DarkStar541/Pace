@@ -144,6 +144,14 @@ export const releases: {
         text: "Hover, focus, or tap the info icon to learn what appearance controls and other settings do.",
         feature: "appearance",
       },
+      {
+        text: "Pace keeps your saved colors when you return to the app. Reset to defaults now saves from Settings in one step.",
+        feature: "settings",
+      },
+      {
+        text: "Space owners see members’ Pace display names in Manage members.",
+        feature: "spaces",
+      },
     ],
   },
   {

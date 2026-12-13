@@ -158,13 +158,22 @@ function SpaceLoadError({ error, onRetry }: { error: Error; onRetry: () => void 
 
 function SpacePanel({ space, userId }: { space: Space; userId: string }) {
   const items = useQuery(studyItemsQuery(space.id));
-  const membersKey = ["study_members", space.id] as const;
+  const owner = space.owner_id === userId;
+  const membersKey = ["study_members", space.id, owner] as const;
   const members = useQuery({
     queryKey: membersKey,
-    queryFn: async () =>
-      resultData(
+    queryFn: async () => {
+      if (owner) {
+        const names = await supabase.rpc("pace_study_member_names", { p_space: space.id });
+        if (names.error?.code !== "PGRST202" && names.error?.code !== "42883") {
+          return resultData(names);
+        }
+      }
+      const rows = resultData(
         await supabase.from("study_space_members").select("user_id").eq("space_id", space.id),
-      ),
+      );
+      return rows.map((row) => ({ ...row, display_name: null }));
+    },
   });
   const [invite, setInvite] = useState("");
   const [editing, setEditing] = useState<Item | null>(null);
@@ -217,7 +226,6 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
   const leave = useStudyMutation(spacesQuery.queryKey, async () =>
     resultData(await supabase.rpc("pace_leave_space", { p_space: space.id })),
   );
-  const owner = space.owner_id === userId;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -321,7 +329,7 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
               ?.filter((member) => member.user_id !== userId)
               .map((member) => (
                 <li key={member.user_id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="mr-auto">Member {member.user_id.slice(0, 8)}</span>
+                  <span className="mr-auto">{member.display_name ?? "Unnamed member"}</span>
                   <Button
                     type="button"
                     size="sm"

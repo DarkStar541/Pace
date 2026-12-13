@@ -83,6 +83,7 @@ DO $$ BEGIN
   IF (SELECT count(*) FROM public.tasks) <> 2 THEN RAISE EXCEPTION 'Repeated completion generated the wrong number of tasks'; END IF;
 END $$;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000102';
+UPDATE public.profiles SET display_name = '  Physics Guest  ' WHERE id = auth.uid();
 DO $$ BEGIN
   IF EXISTS (SELECT * FROM study_spaces) OR EXISTS (SELECT * FROM study_items) THEN
     RAISE EXCEPTION 'Nonmember can read shared items';
@@ -99,6 +100,9 @@ END $$;
 SELECT public.pace_join_space(:'invite');
 UPDATE public.study_items SET done=true WHERE space_id=:'space';
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.pace_study_member_names(current_setting('test.space')::uuid)) THEN
+    RAISE EXCEPTION 'A non-owner can read the member-name list';
+  END IF;
   IF NOT EXISTS (SELECT * FROM study_items WHERE done) THEN RAISE EXCEPTION 'Member update failed'; END IF;
   BEGIN
     UPDATE study_items SET title = 'Wrong author';
@@ -114,9 +118,31 @@ DO $$ BEGIN
     IF SQLERRM <> 'This invite is invalid or expired' THEN RAISE; END IF;
   END;
   IF EXISTS (SELECT * FROM study_items) THEN RAISE EXCEPTION 'Nonmember can read after join'; END IF;
+  IF EXISTS (SELECT 1 FROM public.pace_study_member_names(current_setting('test.space')::uuid)) THEN
+    RAISE EXCEPTION 'An outsider can read the member-name list';
+  END IF;
 END $$;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.pace_study_member_names(current_setting('test.space')::uuid)
+    WHERE user_id = '00000000-0000-0000-0000-000000000102' AND display_name = 'Physics Guest'
+  ) THEN
+    RAISE EXCEPTION 'The owner cannot read the joined member''s display name';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.profiles WHERE id <> auth.uid()) THEN
+    RAISE EXCEPTION 'The owner can read another user''s profile directly';
+  END IF;
+END $$;
 SELECT public.pace_remove_space_member(:'space', '00000000-0000-0000-0000-000000000102');
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.pace_study_member_names(current_setting('test.space')::uuid)
+    WHERE user_id = '00000000-0000-0000-0000-000000000102'
+  ) THEN
+    RAISE EXCEPTION 'The owner can still see a removed member';
+  END IF;
+END $$;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000102';
 DO $$ BEGIN
   IF EXISTS (SELECT * FROM study_items) THEN RAISE EXCEPTION 'Former member can read shared items'; END IF;

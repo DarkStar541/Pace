@@ -11,6 +11,7 @@ Use the `design/neutral-apple-inspired` branch in Lovable’s GitHub settings.
 ```sql
 select
   to_regclass('public.study_spaces') is not null as study_spaces_ready,
+  to_regprocedure('public.pace_study_member_names(uuid)') is not null as study_member_names_ready,
   to_regprocedure('public.pace_import_canvas_course(text,jsonb,jsonb,uuid)') is not null as canvas_import_ready,
   (to_regclass('public.canvas_connections') is not null and
     to_regprocedure('public.pace_claim_canvas_refresh(text,uuid)') is not null) as canvas_refresh_ready,
@@ -26,6 +27,7 @@ select
 | Result | File to run if missing |
 | --- | --- |
 | `study_spaces_ready` | [0006_shared_study_spaces.sql](../drizzle/migrations/0006_shared_study_spaces.sql) |
+| `study_member_names_ready` | [0017_study_member_names.sql](../drizzle/migrations/0017_study_member_names.sql) |
 | `canvas_import_ready` | [0012_canvas_import.sql](../drizzle/migrations/0012_canvas_import.sql) |
 | `canvas_refresh_ready` | [0013_canvas_connections.sql](../drizzle/migrations/0013_canvas_connections.sql) |
 | `feedback_ready` | [0015_feedback.sql](../drizzle/migrations/0015_feedback.sql) |
@@ -39,7 +41,7 @@ Saved captures now live inside Dashboard Quick Add. Their optional database stor
 
 ## Set up background Canvas refresh on a Mac
 
-Your Mac is just for setup. Lovable runs the hourly check in the cloud, even when the browser is closed and your Mac is off. Use your existing Pace project and database.
+Your Mac is just for setup. Lovable runs the hourly check in the cloud for both Windows and Mac users, even when their computers are off. Use your existing Pace project and database.
 
 1. In Lovable, [run the database check above](#apply-the-database-files-in-lovable). If `canvas_import_ready` or `canvas_refresh_ready` says `false`, run the matching SQL file. Run `0012` before `0013` if you need both.
 2. In Lovable, open **More → Secrets**. Add any missing entries. Keep existing secret values, especially the token key, so saved connections can still be opened.

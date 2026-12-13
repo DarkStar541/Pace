@@ -786,6 +786,10 @@ export type Database = {
         Args: { p_member: string; p_space: string }
         Returns: undefined
       }
+      pace_study_member_names: {
+        Args: { p_space: string }
+        Returns: { user_id: string; display_name: string | null }[]
+      }
       pace_revoke_space_invites: {
         Args: { p_space: string }
         Returns: undefined

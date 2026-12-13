@@ -1,12 +1,6 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type MutableRefObject,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react";
 import type { Profile } from "@/lib/db";
+import { cachedAppearanceKey, clearStartupAppearance } from "@/lib/theme-startup";
 import {
   applyWorkspaceTheme,
   defaultTheme,
@@ -15,10 +9,9 @@ import {
   type ThemeSettings,
 } from "@/lib/theme";
 
-const cacheKey = (userId: string) => `pace:appearance:${userId}`;
 function cachedTheme(userId: string) {
   try {
-    const cached = JSON.parse(localStorage.getItem(cacheKey(userId)) || "null");
+    const cached = JSON.parse(localStorage.getItem(cachedAppearanceKey(userId)) || "null");
     if (cached) return readTheme(cached.mode, cached.appearance);
   } catch {
     // The account profile still loads when browser storage is unavailable.
@@ -28,11 +21,13 @@ function cachedTheme(userId: string) {
 
 export function AppearanceProvider({
   profile,
+  loading,
   userId,
   saveBeforeSignOut,
   children,
 }: {
   profile: Profile | null | undefined;
+  loading: boolean;
   userId: string;
   saveBeforeSignOut: MutableRefObject<(() => Promise<boolean>) | null>;
   children: ReactNode;
@@ -49,10 +44,10 @@ export function AppearanceProvider({
   const saved = confirmed ?? cached;
   const active = draft ?? saved;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!confirmed) return;
     try {
-      localStorage.setItem(cacheKey(userId), JSON.stringify(confirmed));
+      localStorage.setItem(cachedAppearanceKey(userId), JSON.stringify(confirmed));
     } catch {
       // The saved profile is the source of truth.
     }
@@ -66,12 +61,14 @@ export function AppearanceProvider({
   }, []);
 
   useLayoutEffect(() => {
+    if (loading) return;
+    clearStartupAppearance();
     return applyWorkspaceTheme(active, systemDark);
-  }, [active, systemDark]);
+  }, [active, loading, systemDark]);
 
   return (
     <WorkspaceAppearance value={{ saved, draft, setDraft, systemDark, saveBeforeSignOut }}>
-      {children}
+      {loading ? null : children}
     </WorkspaceAppearance>
   );
 }
