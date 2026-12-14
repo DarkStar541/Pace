@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Pace Focus",
+  "version": "1.0.0",
+  "description": "Block distracting websites in the window opened by Pace Focus.",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsedpiDbPnIjOLyu1v0m1/NQG1+Na7f0TNxqqMHlkLqV22BU0/30dmMzNNmWxgNMXWmrRJPrTH2D1uNdxf+Y82Jn7OwwlKi8IzSvYhYuS8DnUFbb4WLkNt+dNlsuJIAQvvGWQfCY+QJXpjX/nwHXn/7U0eJmSclSfYSaoP5GggvW9HjGRsELmxpU1HTBkMSwFbNcunCDbelBiRH8md1kLbRlfC+xbXJTJrWT8NERqh+taUsLaUeahdCIqHwPYuEBjeTzuat5XFNChbhTPt48zmAax+i4weVenK2DNlouaZgn4wWlmTderhUeC8hx692GjFz+hrq09xS6AsAz/n2L/swIDAQAB",
+  "permissions": [
+    "alarms",
+    "declarativeNetRequest",
+    "storage",
+    "tabs"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Pace Focus",
+    "default_popup": "popup.html"
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://paces.lovable.app/*"
+    ]
+  }
+}

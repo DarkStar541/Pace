@@ -136,6 +136,16 @@ export const releases: {
   changes: { text: string; feature?: FeatureId }[];
 }[] = [
   {
+    date: "2026-12-14",
+    title: "Open a window for your Focus timer",
+    changes: [
+      {
+        text: "Set what you’re working on and choose the sites you need for each timer. The Pace Focus browser extension filters other sites inside that session’s window.",
+        feature: "focus",
+      },
+    ],
+  },
+  {
     date: "2026-12-13",
     title: "Explore Pace and get help in place",
     changes: [
