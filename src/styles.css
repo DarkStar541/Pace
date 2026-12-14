@@ -399,7 +399,7 @@ main.page-wash > div { max-width: 1580px !important; padding-top: clamp(1.5rem, 
   box-shadow: var(--shadow-card) !important;
 }
 .dashboard-widget:nth-child(2) { background: oklch(0.91 0.035 112) !important; }
-.dashboard-widget:nth-child(2) .overline-label { color: oklch(0.36 0.07 150); }
+html:not(.dark) .dashboard-widget:nth-child(2) .overline-label { color: oklch(0.36 0.07 150); }
 .dashboard-widget:nth-child(3) { background: color-mix(in oklab, var(--card) 88%, oklch(0.87 0.04 35)) !important; }
 .dashboard-widget > div:first-child { border-bottom: 0 !important; padding-bottom: 0.45rem !important; }
 .dashboard-widget h2 { font-size: 0.68rem; letter-spacing: 0.16em; }
