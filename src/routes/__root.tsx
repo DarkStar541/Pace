@@ -87,6 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#f5f5f5" },
+      { name: "google-site-verification", content: "csTiI2Qtr6OLu-78t3KlroYKc7c1LQaGoTk1t8ZoSWU" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Pace" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
