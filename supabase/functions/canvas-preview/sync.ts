@@ -91,7 +91,7 @@ export async function runCanvasRefresh(
       snapshot = await captureCanvasSnapshot(origin, token);
     } catch (error) {
       // A disconnected or expired credential should no longer be stored.
-      state = error instanceof CanvasError && error.status === 403 ? "reconnect" : "retrying";
+      state = error instanceof CanvasError && error.status === 401 ? "reconnect" : "retrying";
     }
   }
   const update = {

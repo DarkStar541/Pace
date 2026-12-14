@@ -132,6 +132,10 @@ export function CanvasImport() {
     clearPreview();
     try {
       const syncedCourse = connection?.snapshot.courses.find((entry) => entry.id === course.id);
+      if (syncedCourse?.assignmentsUnavailable)
+        throw new Error(
+          "Canvas couldn’t provide assignments for this course. Choose another course or refresh the connection.",
+        );
       const list = syncedCourse
         ? {
             source: catalog.source,

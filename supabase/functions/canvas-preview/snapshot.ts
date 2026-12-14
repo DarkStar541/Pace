@@ -8,7 +8,11 @@ import {
 export type CanvasSnapshot = {
   source: string;
   truncated: boolean;
-  courses: (CanvasCourse & { assignments: CanvasAssignment[]; assignmentsTruncated: boolean })[];
+  courses: (CanvasCourse & {
+    assignments: CanvasAssignment[];
+    assignmentsTruncated: boolean;
+    assignmentsUnavailable?: true;
+  })[];
 };
 export type CanvasConnection = {
   state: "connected" | "retrying" | "reconnect";
@@ -75,10 +79,21 @@ export async function captureCanvasSnapshot(
   for (let offset = 0; offset < active.length; offset += 4) {
     const group = await Promise.all(
       active.slice(offset, offset + 4).map(async (course) => {
-        const list = await loadCanvasPreview(origin, token, course.id, request);
-        if (!("assignments" in list))
-          throw new CanvasError("Canvas returned no assignment list.", 502);
-        return { ...course, assignments: list.assignments, assignmentsTruncated: list.truncated };
+        try {
+          const list = await loadCanvasPreview(origin, token, course.id, request);
+          if (!("assignments" in list))
+            throw new CanvasError("Canvas returned no assignment list.", 502);
+          return { ...course, assignments: list.assignments, assignmentsTruncated: list.truncated };
+        } catch (error) {
+          if (!(error instanceof CanvasError) || (error.status !== 403 && error.status !== 404))
+            throw error;
+          return {
+            ...course,
+            assignments: [],
+            assignmentsTruncated: false,
+            assignmentsUnavailable: true as const,
+          };
+        }
       }),
     );
     courses.push(...group);

@@ -111,13 +111,21 @@ describe("Canvas preview", () => {
     );
   });
 
-  it("reports Canvas token rejection and bounds streamed responses", async () => {
+  it.each([
+    [401, null, /rejected the token for school\.instructure\.com/],
+    [403, null, /denied access to the course list/],
+    [403, "8", /denied access to assignments in this course/],
+  ])("explains Canvas HTTP %i for course %s", async (status, courseId, message) => {
     const request = vi
       .fn<typeof fetch>()
-      .mockResolvedValue(new Response("private response", { status: 403 }));
-    await expect(loadCanvasPreview(origin, token, null, request)).rejects.toMatchObject({
-      status: 403,
+      .mockResolvedValue(new Response("private response", { status }));
+    await expect(loadCanvasPreview(origin, token, courseId, request)).rejects.toMatchObject({
+      status,
+      message: expect.stringMatching(message),
     });
+  });
+
+  it("bounds streamed responses", async () => {
     await expect(boundedJson(new Response(' "oversized" '), 4)).rejects.toMatchObject({
       status: 413,
     });

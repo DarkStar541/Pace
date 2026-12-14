@@ -61,4 +61,24 @@ describe("Canvas automatic refresh", () => {
     expect(request).toHaveBeenCalledTimes(13);
     expect(JSON.stringify(snapshot)).not.toContain("Private");
   });
+
+  it("keeps readable courses when Canvas hides assignments in one course", async () => {
+    const request = vi.fn<typeof fetch>(async (raw) => {
+      const url = new URL(String(raw));
+      if (url.pathname === "/api/v1/courses")
+        return Response.json([
+          { id: "1", name: "Physics" },
+          { id: "2", name: "History" },
+        ]);
+      if (url.pathname === "/api/v1/courses/1/assignments")
+        return new Response(null, { status: 403 });
+      return Response.json([{ id: "7", name: "Reading" }]);
+    });
+    await expect(captureCanvasSnapshot(origin, token, request)).resolves.toMatchObject({
+      courses: [
+        { id: "1", assignmentsUnavailable: true, assignments: [] },
+        { id: "2", assignments: [{ id: "7", title: "Reading" }] },
+      ],
+    });
+  });
 });

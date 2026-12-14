@@ -58,6 +58,8 @@ If Pace already has a Lovable Workflow or Job for Canvas, use one hourly schedul
 
 The six-hour interval starts at the last successful fetch. The preview includes up to 12 active courses and 300 unsubmitted assignments per course. **Disconnect** clears the stored token and preview. Pace creates tasks after you confirm an import, and existing tasks retain their edits. Background runs use Lovable Cloud resources. [Lovable’s supported database extensions](https://docs.lovable.dev/features/database#supported-postgresql-extensions)
 
+Canvas API permissions come from the Canvas account that created the token. If a connection fails, uncheck automatic refresh and click **Load courses** to check Canvas access without saving the token. If Canvas rejects the token, check the school address shown in the error and use the full token copied from Canvas. If Canvas denies access to the course list, ask the school's Canvas administrator about API permissions. Pace can keep refreshing courses it can read when Canvas restricts assignments in an individual course.
+
 ## Quick Add and the cloud model
 
 The Dashboard uses the managed Lovable AI Gateway for **Review drafts** when available. Browser drafting is the fallback. When supported by Chrome, **Use on-device AI instead** drafts on the current device. Quick Add asks for review before saving tasks. Keep private information out of cloud captures. [Lovable AI usage and pricing](https://docs.lovable.dev/features/ai#usage-and-pricing)

@@ -140,9 +140,16 @@ export async function loadCanvasPreview(
           "Canvas redirected the request. Check the school’s Canvas address.",
           502,
         );
-      if (response.status === 401 || response.status === 403)
+      if (response.status === 401)
         throw new CanvasError(
-          "Canvas refused access. Check that the token is valid for this school and your account can read the course.",
+          `Canvas rejected the token for ${first.hostname}. Paste the full personal access token created on that Canvas site.`,
+          401,
+        );
+      if (response.status === 403)
+        throw new CanvasError(
+          courseId
+            ? "Canvas denied access to assignments in this course."
+            : `Canvas denied access to the course list on ${first.hostname}. Ask your school’s Canvas admin whether your account can read courses through the API.`,
           403,
         );
       if (response.status === 404)
