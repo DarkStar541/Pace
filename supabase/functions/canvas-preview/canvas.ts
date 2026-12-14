@@ -127,12 +127,19 @@ export async function loadCanvasPreview(
     visited.add(page.href);
     const response = await request(page, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json+canvas-string-ids" },
-      redirect: "error",
+      // Some Workers builds don't support "error". Handle redirects explicitly so the token
+      // stays on the configured Canvas endpoint.
+      redirect: "manual",
       cache: "no-store",
       signal,
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
+      if (response.status >= 300 && response.status < 400)
+        throw new CanvasError(
+          "Canvas redirected the request. Check the school’s Canvas address.",
+          502,
+        );
       if (response.status === 401 || response.status === 403)
         throw new CanvasError(
           "Canvas refused access. Check that the token is valid for this school and your account can read the course.",

@@ -49,11 +49,26 @@ describe("Canvas preview", () => {
     const [first, init] = request.mock.calls[0]!;
     expect(String(first)).toContain("enrollment_type=student&enrollment_state=active");
     expect(init).toMatchObject({
-      redirect: "error",
+      redirect: "manual",
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json+canvas-string-ids" },
     });
     expect(String(request.mock.calls[1]?.[0])).toBe(origin + "/api/v1/courses?page=2");
+  });
+
+  it("rejects Canvas redirects without sending the token to the redirect destination", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { Location: "https://elsewhere.invalid/login" },
+      }),
+    );
+    await expect(loadCanvasPreview(origin, token, null, request)).rejects.toMatchObject({
+      status: 502,
+      message: "Canvas redirected the request. Check the school’s Canvas address.",
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0]?.[1]?.redirect).toBe("manual");
   });
 
   it.each([
