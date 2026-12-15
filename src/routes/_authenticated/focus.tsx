@@ -343,7 +343,7 @@ function FocusPage() {
                   </ul>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  {extensionReady ? "Pace Focus will block other websites in the study window during your timer." : (
+                  {extensionReady ? "Pace Focus will keep the study window on your chosen websites during your timer." : (
                     <>Starting focus opens your study links in a separate window. Website blocking requires the{" "}
                     <a href="https://github.com/DarkStar541/Pace/blob/design/neutral-apple-inspired/extensions/pace-focus/README.md"
                       target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">Pace Focus extension</a>.</>

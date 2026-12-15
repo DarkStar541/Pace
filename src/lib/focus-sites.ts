@@ -35,10 +35,9 @@ type ExtensionRuntime = {
   ): void;
 };
 
-export function sendFocusMessage(message: FocusMessage): Promise<boolean> {
+async function sendChromiumFocusMessage(message: FocusMessage): Promise<boolean> {
   const runtime = (window as Window & { chrome?: { runtime?: ExtensionRuntime } }).chrome?.runtime;
-  if (!runtime?.sendMessage || window.location.origin !== "https://paces.lovable.app")
-    return Promise.resolve(false);
+  if (!runtime?.sendMessage) return false;
   return new Promise((resolve) => {
     try {
       runtime.sendMessage(extensionId, message, (reply) =>
@@ -47,6 +46,34 @@ export function sendFocusMessage(message: FocusMessage): Promise<boolean> {
     } catch {
       resolve(false);
     }
+  });
+}
+
+export async function sendFocusMessage(message: FocusMessage): Promise<boolean> {
+  const origin = window.location.origin;
+  if (origin !== "https://paces.lovable.app") return false;
+  if (await sendChromiumFocusMessage(message)) return true;
+  if (navigator.vendor !== "Apple Computer, Inc.") return false;
+
+  return new Promise((resolve) => {
+    const id = crypto.randomUUID();
+    function finish(ok: boolean) {
+      window.clearTimeout(timeout);
+      window.removeEventListener("message", receive);
+      resolve(ok);
+    }
+    function receive(event: MessageEvent) {
+      if (
+        event.source === window &&
+        event.origin === origin &&
+        event.data?.type === "pace-focus-response" &&
+        event.data.id === id
+      )
+        finish(event.data.ok === true);
+    }
+    const timeout = window.setTimeout(() => finish(false), 2500);
+    window.addEventListener("message", receive);
+    window.postMessage({ type: "pace-focus-request", id, message }, origin);
   });
 }
 
