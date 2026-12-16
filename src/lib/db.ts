@@ -194,6 +194,59 @@ export function useSaveAccountSettings() {
   });
 }
 
+export type NotificationSettings = T["notification_settings"]["Row"];
+export type NotificationSettingsPatch = Partial<
+  Omit<T["notification_settings"]["Insert"], "user_id">
+>;
+
+export const notificationSettingsQuery = queryOptions({
+  queryKey: ["notification-settings"],
+  staleTime: STALE,
+  queryFn: async () => {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session?.user) return null;
+    return unwrap(
+      await supabase
+        .from("notification_settings")
+        .select("*")
+        .eq("user_id", s.session.user.id)
+        .maybeSingle(),
+    ) as NotificationSettings | null;
+  },
+});
+
+/** Reminder preferences live in their own table so the cron worker can read them. */
+export function useSaveNotificationSettings() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      patch,
+    }: {
+      userId: string;
+      patch: NotificationSettingsPatch;
+    }) => {
+      const { data, error } = await supabase
+        .from("notification_settings")
+        .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" })
+        .select("*")
+        .single();
+      if (error) {
+        if (error.code === "42P01" || error.code === "PGRST205")
+          throw new Error(
+            "Reminder settings are not set up yet. Apply 0019_background_reminders.sql, then try again.",
+          );
+        throw new Error(error.message);
+      }
+      return data as NotificationSettings;
+    },
+    onSuccess: (saved) => {
+      cache.setQueryData(notificationSettingsQuery.queryKey, saved);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
 export async function submitFeedback(args: Database["public"]["Functions"]["pace_submit_feedback"]["Args"]) {
   const result = await supabase.rpc("pace_submit_feedback", args);
   if (result.error?.code === "PGRST202") throw new Error("Feedback is still being set up. Please try again later.");
