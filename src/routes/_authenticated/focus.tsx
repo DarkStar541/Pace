@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyFocusOnce } from "@/lib/browser-notifications";
+import { armFocusChime, playFocusChime } from "@/lib/focus-chime";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink, Pause, Play, RotateCcw, X } from "lucide-react";
@@ -58,10 +59,23 @@ function FocusPage() {
 
   useEffect(() => {
     let active = true;
-    void sendFocusMessage({ type: "status" }).then((ready) => {
-      if (active) setExtensionReady(ready);
-    });
-    return () => { active = false; };
+    let checking = false;
+    async function refreshExtension() {
+      if (checking) return;
+      checking = true;
+      try {
+        const ready = await sendFocusMessage({ type: "status" });
+        if (active) setExtensionReady(ready);
+      } finally {
+        checking = false;
+      }
+    }
+    void refreshExtension();
+    window.addEventListener("focus", refreshExtension);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshExtension);
+    };
   }, []);
 
   useEffect(() => {
@@ -193,12 +207,14 @@ function FocusPage() {
   }, [timer, profile, plannedSeconds, selected, saveSession, updateTimer]);
 
   useEffect(() => {
+    if (!profile || !timer || currentTimer.current !== timer || timer.pausedRemainingMs !== null || remaining !== 0) return;
+    playFocusChime(profile.id, timer);
     if (tasksQuery.isPending || tasksQuery.error) return;
-    if (timer && currentTimer.current === timer && timer.pausedRemainingMs === null && remaining === 0 && automaticAttempt.current !== timer.startedAt) {
+    if (automaticAttempt.current !== timer.startedAt) {
       automaticAttempt.current = timer.startedAt;
       void finish(true);
     }
-  }, [remaining, timer, finish, tasksQuery.isPending, tasksQuery.error]);
+  }, [remaining, timer, profile, finish, tasksQuery.isPending, tasksQuery.error]);
 
   function sitesWithInput() {
     if (!siteInput.trim()) return sites;
@@ -249,6 +265,7 @@ function FocusPage() {
       sessionId: crypto.randomUUID(),
       ...(mode === "focus" && { intention: intention.trim(), sites: studySites }),
     };
+    if (profile) armFocusChime(profile.id, session);
     updateTimer(session);
     setNow(startAt);
     setIntention("");
@@ -272,6 +289,7 @@ function FocusPage() {
   function resume() {
     if (!timer || timer.pausedRemainingMs === null) return;
     const resumed = resumeClock(timer);
+    if (profile) armFocusChime(profile.id, resumed);
     updateTimer(resumed);
     if (resumed.sessionId) void sendFocusMessage({ type: "clock", sessionId: resumed.sessionId, endsAt: resumed.endsAt });
     setNow(Date.now());

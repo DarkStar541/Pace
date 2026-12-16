@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/help-hint";
 import { useQuery } from "@tanstack/react-query";
 import { focusStorageKey, focusChanged, readFocusTimer } from "@/lib/focus-timer";
+import { playFocusChime } from "@/lib/focus-chime";
 import { tasksQuery } from "@/lib/db";
 import { dateKeyInTimeZone, uniqueDeadlineTasks } from "@/lib/task-utils";
 import {
@@ -46,7 +47,6 @@ export function DeadlineNotifications({
   }, [profileId]);
 
   useEffect(() => {
-    if (!enabled) return;
     const key = focusStorageKey(profileId);
     let timeout: number | undefined;
     const check = () => {
@@ -58,7 +58,8 @@ export function DeadlineNotifications({
         if (delay > 0) {
           timeout = window.setTimeout(check, Math.min(delay, 2_147_483_647));
         } else if (delay >= -43_200_000) {
-          notifyFocusOnce(profileId, timer.startedAt, timer.kind);
+          playFocusChime(profileId, timer);
+          if (enabled) notifyFocusOnce(profileId, timer.startedAt, timer.kind);
         }
       } catch {
         /* Browser storage is optional. */
