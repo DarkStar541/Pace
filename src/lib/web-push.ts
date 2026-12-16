@@ -9,14 +9,25 @@ export function browserSupportsPush() {
   );
 }
 
-export async function pushPublicKey(): Promise<string | null> {
-  const { data, error } = await supabase.functions.invoke<{ publicKey?: string }>(
-    "send-deadline-push",
-    { method: "GET" },
-  );
-  return !error && data?.publicKey && /^[A-Za-z0-9_-]{87}$/.test(data.publicKey)
-    ? data.publicKey
-    : null;
+export type ReminderWorkerStatus = {
+  publicKey: string | null;
+  /** Last completed run of the scheduled worker, or null if it has never run. */
+  lastRunAt: string | null;
+};
+
+export async function reminderWorkerStatus(): Promise<ReminderWorkerStatus> {
+  const { data, error } = await supabase.functions.invoke<{
+    publicKey?: string;
+    lastRunAt?: string | null;
+  }>("send-deadline-push", { method: "GET" });
+  const publicKey =
+    !error && data?.publicKey && /^[A-Za-z0-9_-]{87}$/.test(data.publicKey)
+      ? data.publicKey
+      : null;
+  return {
+    publicKey,
+    lastRunAt: !error && typeof data?.lastRunAt === "string" ? data.lastRunAt : null,
+  };
 }
 
 export async function currentPushSubscription() {

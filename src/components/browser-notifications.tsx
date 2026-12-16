@@ -3,7 +3,7 @@ import {
   currentPushSubscription,
   disableWebPush,
   enableWebPush,
-  pushPublicKey,
+  reminderWorkerStatus,
 } from "@/lib/web-push";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -169,8 +169,20 @@ function Toggle({
   );
 }
 
+function checkedLabel(iso: string | null) {
+  if (!iso) return "The scheduled check has not run yet.";
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (!Number.isFinite(minutes)) return "The scheduled check has not run yet.";
+  if (minutes < 2) return "Scheduled check ran just now.";
+  if (minutes < 60) return `Scheduled check ran ${minutes} minutes ago.`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Scheduled check ran ${hours} hour${hours === 1 ? "" : "s"} ago.`;
+  return "The scheduled check has not run today.";
+}
+
 function BackgroundReminders({ profileId }: { profileId: string }) {
   const [key, setKey] = useState<string | null>();
+  const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: stored } = useQuery(notificationSettingsQuery);
@@ -181,10 +193,11 @@ function BackgroundReminders({ profileId }: { profileId: string }) {
   useEffect(() => {
     let mounted = true;
     if (supported)
-      void Promise.all([pushPublicKey(), currentPushSubscription()])
-        .then(([value, subscription]) => {
+      void Promise.all([reminderWorkerStatus(), currentPushSubscription()])
+        .then(([status, subscription]) => {
           if (mounted) {
-            setKey(value);
+            setKey(status.publicKey);
+            setLastRunAt(status.lastRunAt);
             setActive(Boolean(subscription));
           }
         })
@@ -252,6 +265,11 @@ function BackgroundReminders({ profileId }: { profileId: string }) {
       )}
       {active && (
         <div className="space-y-4 pt-1">
+          <p className="text-xs text-muted-foreground">
+            {lastRunAt === null
+              ? "The scheduled check has not run yet — see docs/background-reminders.md to start it."
+              : checkedLabel(lastRunAt)}
+          </p>
           <Toggle
             title="Morning digest"
             detail="Today’s plan, deadlines today and anything overdue."

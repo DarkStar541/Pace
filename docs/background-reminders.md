@@ -53,21 +53,47 @@ deleted on every run.
 4. Deploy: `supabase functions deploy send-deadline-push --project-ref hghnknmgfwcaylgggfgg`
    (`verify_jwt = false` is already set in `supabase/config.toml`; the function
    authenticates the caller with the `x-pace-cron-secret` header).
-5. Schedule it: run `scripts/schedule-reminders.sql` in the SQL editor.
+5. Schedule it — **one of these two clocks is required**, otherwise nothing is
+   sent while the site is closed:
+   - `scripts/schedule-reminders.sql` (pg_cron + pg_net), or
+   - the `Pace background reminders` GitHub Actions workflow, which needs
+     `PACE_CRON_SECRET` added under Settings → Secrets and variables → Actions.
+     GitHub disables scheduled workflows after 60 days without repo activity.
+
+   Running both is safe: `pace_claim_reminder` lets each reminder through once.
 6. In the app: Settings → Browser notifications → **Enable on this device**.
 
 ## Verifying
 
-- `GET /functions/v1/send-deadline-push` returns the public key once configured,
-  and `503` while the deployment is missing secrets — the settings panel shows
+- Settings → Browser notifications shows **“Scheduled check ran N minutes ago.”**
+  That line reads `reminder_runs`, so it only says that when the worker really
+  ran. “The scheduled check has not run yet” means the clock is missing.
+- `node scripts/check-reminders.mjs` prints the public key status and the last
+  run time; add `--run` to force a tick and see what it delivered.
+- `GET /functions/v1/send-deadline-push` returns `{ publicKey, lastRunAt }`, and
+  `503` while the deployment is missing secrets — the settings panel shows
   "Background delivery is awaiting setup" in that case.
 - `POST` with the right `x-pace-cron-secret` returns
   `{ pushed, mailed, skipped, expired, at }`.
 - `select * from notification_log order by sent_at desc limit 20;` shows what was
-  actually delivered, and to which channel.
+  actually delivered, and to which channel; `select * from reminder_runs order by
+  ran_at desc limit 5;` shows the clock.
 
 ## Testing a reminder without waiting
 
 Set the account's digest hour to the current local hour, give the account a task
 planned for today, and run the `net.http_post` from
-`scripts/schedule-reminders.sql` by hand (or wait up to five minutes).
+`scripts/schedule-reminders.sql` by hand, or `node scripts/check-reminders.mjs
+--run`.
+
+## When nothing arrives with the tab closed
+
+| Symptom | Cause |
+| --- | --- |
+| Settings says "awaiting setup" | Function deployed without the VAPID secrets |
+| Settings says "has not run yet" | No clock: neither pg_cron nor the Actions workflow |
+| Settings shows a stale run time | Clock stopped — check `cron.job` / the workflow runs |
+| Run happens, `pushed: 0` | No browser subscription on the account, or nothing was due |
+| Run happens, `pushed: 0`, `mailed: 0`, `skipped: >0` | Push failed and `email_fallback` is off |
+| Notification never appears on iPhone/iPad | Pace must be added to the home screen first |
+| Notification appeared once, then stopped | VAPID keys were regenerated; disable and re-enable on each device |

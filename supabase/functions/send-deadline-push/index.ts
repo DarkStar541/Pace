@@ -48,10 +48,26 @@ const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const publicKey = Deno.env.get("PACE_WEB_PUSH_PUBLIC_KEY");
-  if (request.method === "GET")
-    return publicKey
-      ? json(200, { publicKey })
-      : json(503, { error: "Scheduled reminders are not configured." });
+  if (request.method === "GET") {
+    if (!publicKey) return json(503, { error: "Scheduled reminders are not configured." });
+    // Public, but only a timestamp: it proves the scheduled worker is running.
+    let lastRunAt: string | null = null;
+    const statusUrl = Deno.env.get("SUPABASE_URL");
+    const statusKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (statusUrl && statusKey) {
+      const reader = createClient(statusUrl, statusKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data } = await reader
+        .from("reminder_runs")
+        .select("ran_at")
+        .order("ran_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      lastRunAt = (data as { ran_at: string } | null)?.ran_at ?? null;
+    }
+    return json(200, { publicKey, lastRunAt });
+  }
   if (request.method !== "POST") return json(405, { error: "Method not allowed." });
 
   const secret = Deno.env.get("PACE_WEB_PUSH_CRON_SECRET");
@@ -91,8 +107,10 @@ Deno.serve(async (request) => {
         ].join(","),
       ),
   ]);
-  if (profiles.error || settings.error || subscriptions.error || tasks.error)
+  if (profiles.error || settings.error || subscriptions.error || tasks.error) {
+    await admin.from("reminder_runs").insert({ ok: false });
     return json(503, { error: "Could not read the reminder queue." });
+  }
 
   const settingsByUser = new Map<string, ReminderSettings>();
   for (const row of (settings.data ?? []) as SettingsRow[]) {
@@ -264,6 +282,18 @@ Deno.serve(async (request) => {
     .from("notification_log")
     .delete()
     .lt("sent_at", new Date(now.getTime() - LOG_RETENTION_DAYS * DAY_MS).toISOString());
+  // Heartbeat last, so a finished row means the whole run completed.
+  await admin.from("reminder_runs").insert({
+    pushed,
+    mailed,
+    skipped,
+    expired: staleEndpoints.length,
+    ok: true,
+  });
+  await admin
+    .from("reminder_runs")
+    .delete()
+    .lt("ran_at", new Date(now.getTime() - 7 * DAY_MS).toISOString());
 
   return json(200, { pushed, mailed, skipped, expired: staleEndpoints.length, at: iso });
 });
