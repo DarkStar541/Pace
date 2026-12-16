@@ -1,5 +1,7 @@
 # Pace Stage 3 — AI Quick Add & Capture Inbox
 
+This document records the first Gemini prototype. See the [current Canvas and Quick Add guide](canvas-and-quick-add.md) for the browser-based implementation.
+
 **Status:** Architecture prepared; implementation not started.  
 **Working branch:** `design/neutral-apple-inspired`
 

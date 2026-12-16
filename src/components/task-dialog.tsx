@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import { Paperclip, Plus, SkipForward, Trash2, X } from "lucide-react";
+import { Plus, SkipForward, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { HelpHint } from "@/components/help-hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/date-picker";
@@ -22,7 +23,7 @@ export type TaskDialogProps = {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   task?: Task | null | undefined;
-  defaults?: undefined | Partial<Pick<Task, "course_id" | "project_id" | "planned_date" | "task_type">>;
+  defaults?: undefined | Partial<Pick<Task, "title" | "due_at" | "course_id" | "project_id" | "planned_date" | "task_type">>;
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ");
@@ -39,13 +40,16 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
   const skip = useSkipOccurrence();
   const qc = useQueryClient();
 
-  const blank = () => ({
-    title: "", description: "", course_id: defaults?.course_id ?? "", project_id: defaults?.project_id ?? "", milestone_id: "",
+  const blank = () => {
+    const due = defaults?.due_at ? dateTimeInputInTimeZone(defaults.due_at, profile?.timezone) : null;
+    return {
+    title: defaults?.title ?? "", description: "", course_id: defaults?.course_id ?? "", project_id: defaults?.project_id ?? "", milestone_id: "",
     task_type: defaults?.task_type ?? "assignment", status: "todo", priority: profile?.default_priority ?? "medium",
-    due_date: "", due_time: "23:59", planned_date: defaults?.planned_date ?? "",
+    due_date: due?.date ?? "", due_time: due?.time ?? "23:59", planned_date: defaults?.planned_date ?? "",
     estimated_minutes: String(profile?.default_duration_minutes ?? 60), tags: "",
     recurrence: "none", recurrence_interval: "1", recurrence_days: [] as number[], recurrence_end: "", separate_end: false,
-  });
+    };
+  };
   const [f, setF] = useState(blank);
   const [subs, setSubs] = useState<{ id?: string; title: string; done: boolean }[]>([]);
   const [newSub, setNewSub] = useState("");
@@ -243,7 +247,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
                 <SelectContent>{STATUSES.map((t) => <SelectItem key={t} value={t}>{STATUS_LABEL[t]}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
-            <Field label="Est. minutes">
+            <Field label="Est. minutes" help="Your best guess at how long this takes. Pace uses it to plan your study time and forecast your workload.">
               <Input type="number" min={0} value={f.estimated_minutes} onChange={(e) => patch("estimated_minutes", e.target.value)} />
             </Field>
             <Field label="Tags">
@@ -254,7 +258,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
           {/* Recurrence */}
           <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Field label="Repeats">
+              <Field label="Repeats" help="Choose how often to work on this task. Completing one session creates the next one in the series.">
                 <Select value={f.recurrence} onValueChange={(v) => patch("recurrence", v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{RECURRENCE_OPTIONS.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
@@ -266,7 +270,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
                 </Field>
               )}
               {showRepeatUntil && (
-                <Field label="Repeat until">
+                <Field label="Repeat until" help="The final date this task can repeat. You can keep the actual deadline separate.">
                   <DatePicker value={f.recurrence_end} onChange={(v) => patch("recurrence_end", v)} placeholder="Pick an end date" />
                 </Field>
               )}
@@ -366,10 +370,6 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
             </div>
           </div>
 
-          <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-            <Paperclip className="size-3.5" /> File attachments arrive with the Knowledge Library (Stage 4).
-          </p>
-
           <div className="flex items-center justify-between gap-2 pt-2">
             {task ? (
               <div className="flex flex-wrap gap-1">
@@ -390,10 +390,13 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <div className="flex items-center gap-1">
+        <Label className="text-xs text-muted-foreground">{label}</Label>
+        {help && <HelpHint label={label}>{help}</HelpHint>}
+      </div>
       {children}
     </div>
   );

@@ -1,5 +1,5 @@
 {
-  "name": "Pace — Student Workspace",
+  "name": "Pace \u2014 Student Workspace",
   "short_name": "Pace",
   "description": "Tasks, courses, projects and focus in one calm workspace.",
   "id": "/",
@@ -10,15 +10,20 @@
     "standalone",
     "minimal-ui"
   ],
-  "orientation": "portrait",
   "background_color": "#f5f5f5",
   "theme_color": "#f5f5f5",
   "icons": [
     {
-      "src": "/pace-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/pace-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pace-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

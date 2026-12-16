@@ -2,3 +2,12 @@ project_id = "hghnknmgfwcaylgggfgg"
 
 [functions.ai-quick-add]
 verify_jwt = true
+
+[functions.send-deadline-push]
+verify_jwt = false
+
+[functions.canvas-preview]
+verify_jwt = false
+
+[functions.cloud-quick-add]
+verify_jwt = false

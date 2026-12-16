@@ -1,3 +1,4 @@
+import { registerPaceWorker } from "@/lib/browser-notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -14,6 +15,12 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { clearStartupAppearance, initialThemeScript } from "@/lib/theme-startup";
+
+const themeScript = initialThemeScript(
+  import.meta.env["VITE_SUPABASE_URL"] ||
+    (typeof process !== "undefined" ? process.env["SUPABASE_URL"] : undefined),
+);
 
 function NotFoundComponent() {
   return (
@@ -73,15 +80,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Applies the saved theme before paint to avoid a flash.
-const themeScript = `try{var r=document.documentElement;var t=localStorage.getItem('studyos-theme')||'system';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))r.classList.add('dark');r.classList.add('theme-neutral');if(localStorage.getItem('studyos-visual-style')!=='neutral')localStorage.setItem('studyos-visual-style','neutral')}catch(e){}`;
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#f5f5f5" },
+      { name: "google-site-verification", content: "csTiI2Qtr6OLu-78t3KlroYKc7c1LQaGoTk1t8ZoSWU" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Pace" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
@@ -92,7 +98,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/pace-icon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "icon", type: "image/png", sizes: "64x64", href: "/favicon.png" },
+      { rel: "apple-touch-icon", type: "image/png", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
@@ -121,18 +129,32 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
+  useEffect(() => { void registerPaceWorker(); }, []);
+
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+    let activeUserId: string | null | undefined;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (event === "INITIAL_SESSION") {
+        if (activeUserId === undefined) activeUserId = nextUserId;
+        if (!nextUserId) {
+          clearStartupAppearance();
+          document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+        return;
+      }
+      if (event === "USER_UPDATED") {
+        void queryClient.invalidateQueries();
+        return;
+      }
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
+      if (nextUserId === activeUserId) return;
+      activeUserId = nextUserId;
 
       // Query keys are intentionally simple and not user-id-prefixed. Clear
       // every cached workspace record at an account boundary so switching
       // accounts can never briefly render the previous user's cached data.
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
-        queryClient.clear();
-      } else {
-        void queryClient.invalidateQueries();
-      }
+      queryClient.clear();
       void router.invalidate();
     });
     return () => data.subscription.unsubscribe();

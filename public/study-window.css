@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 38rem; margin: min(12vh, 6rem) auto; padding: 1.5rem; }
+h1 { letter-spacing: -.035em; line-height: 1.1; }
+ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
+a { display: block; padding: .75rem 1rem; border: 1px solid CanvasText; border-radius: .75rem; overflow-wrap: anywhere; }

@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Pace Focus",
+  "version": "1.0.0",
+  "description": "Keep your Safari Focus window on the study sites you choose.",
+  "permissions": ["alarms", "storage", "tabs", "webNavigation"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "scripts": ["background.js"] },
+  "action": { "default_title": "Pace Focus", "default_popup": "popup.html" },
+  "content_scripts": [
+    { "matches": ["https://paces.lovable.app/*"], "js": ["safari-bridge.js"], "run_at": "document_start" }
+  ]
+}

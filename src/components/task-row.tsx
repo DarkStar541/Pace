@@ -7,7 +7,7 @@ import { colorVar, useProfile, useToggleTask, type Course, type Task } from "@/l
 import { dateKeyInTimeZone, isOverdue, parsePlanned, toDateKey } from "@/lib/task-utils";
 import { cn } from "@/lib/utils";
 
-const rel = (d: Date, withTime = false, timeZone?: string) => {
+const rel = (d: Date, withTime = false, timeZone?: string | undefined) => {
   const dayKey = dateKeyInTimeZone(d, timeZone);
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
   const today = parsePlanned(todayKey);
@@ -22,7 +22,7 @@ const rel = (d: Date, withTime = false, timeZone?: string) => {
   return `${label} ${time}`;
 };
 
-const relPlanned = (dayKey: string, timeZone?: string) => {
+const relPlanned = (dayKey: string, timeZone?: string | undefined) => {
   const todayKey = dateKeyInTimeZone(new Date(), timeZone);
   const today = parsePlanned(todayKey);
   const tomorrowKey = today ? toDateKey(addDays(today, 1)) : "";
@@ -38,7 +38,7 @@ export const PRIORITY_CLASS: Record<string, string> = {
   urgent: "text-destructive",
 };
 
-export function TaskRow({ task, course, onOpen, compact, timeZone }: { task: Task; course?: Course | undefined; onOpen: (t: Task) => void; compact?: boolean; timeZone?: string }) {
+export function TaskRow({ task, course, onOpen, compact, timeZone }: { task: Task; course?: Course | undefined; onOpen: (t: Task) => void; compact?: boolean; timeZone?: string | undefined }) {
   const toggle = useToggleTask();
   const navigate = useNavigate();
   const profile = useProfile().data;
@@ -46,7 +46,7 @@ export function TaskRow({ task, course, onOpen, compact, timeZone }: { task: Tas
   const overdue = isOverdue(task);
   const plannedLabel = task.planned_date ? relPlanned(task.planned_date, timeZone) : null;
   return (
-    <div className={cn("group flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-accent/50", done && "opacity-55")}>
+    <div className={cn("pace-task-row group flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-accent/50", done && "opacity-55")}>
       <Checkbox className="mt-0.5 rounded-full" checked={done} onCheckedChange={() => toggle.mutate(task)} aria-label={`Complete ${task.title}`} />
       <button onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left transition-colors duration-150 hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
         <p className={cn("truncate text-sm font-medium", done && "line-through")}>{task.title}</p>

@@ -1,13 +1,17 @@
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { DeadlineNotifications } from "@/components/browser-notifications";
+import { getRouteApi, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { BarChart3, BookOpen, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BarChart3, BookOpen, BookOpenCheck, CalendarDays, CheckSquare, Clock3, FolderKanban, LayoutDashboard, LogOut, MessageSquare, Newspaper, Plus, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useProfile } from "@/lib/db";
-import { applyTheme, applyStyle, getSavedStyle } from "@/lib/theme";
+import { useProfile, useSaveAccountSettings } from "@/lib/db";
+import { clearPendingSettings, readPendingSettings } from "@/lib/account-settings";
+import { AppearanceProvider } from "@/components/appearance-provider";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { LazyTaskDialog } from "@/components/lazy-task-dialog";
+
+const authenticated = getRouteApi("/_authenticated");
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -18,6 +22,14 @@ const NAV = [
   { to: "/courses", label: "Courses", icon: BookOpen },
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/settings", label: "Settings", icon: Settings },
+] as const;
+const DESKTOP_NAV = [
+  ...NAV.slice(0, -1),
+  { to: "/study", label: "Study tools", icon: BookOpenCheck },
+  { to: "/spaces", label: "Study spaces", icon: Users },
+  { to: "/feedback", label: "Feedback", icon: MessageSquare },
+  { to: "/updates", label: "Updates", icon: Newspaper },
+  NAV[7],
 ] as const;
 
 function Wordmark() {
@@ -30,24 +42,35 @@ function Wordmark() {
 }
 
 export function AppShell() {
-  const { data: profile } = useProfile();
+  const { user } = authenticated.useRouteContext();
+  const { data: profileRecord, isPending: profileLoading } = useProfile();
+  const profile = profileRecord?.id === user.id ? profileRecord : null;
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
 
+  const saveBeforeSignOut = useRef<(() => Promise<boolean>) | null>(null);
+  const { mutate: recover } = useSaveAccountSettings();
+  const profileId = profile?.id;
   useEffect(() => {
-    if (profile?.theme) applyTheme(profile.theme);
-    applyStyle(getSavedStyle());
-  }, [profile?.theme]);
-
-  // Keep system mode in sync if the operating system theme changes mid-session.
-  useEffect(() => {
-    if (profile?.theme !== "system") return undefined;
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => applyTheme("system");
-    preference.addEventListener("change", sync);
-    return () => preference.removeEventListener("change", sync);
-  }, [profile?.theme]);
+    if (!profileId) return;
+    function restore() {
+      if (!profileId) return;
+      const pending = readPendingSettings(profileId);
+      if (!pending) return;
+      recover({ userId: profileId, patch: pending.patch }, {
+        onSuccess: () => {
+          clearPendingSettings(profileId, pending.id);
+          toast.success("Settings saved");
+        },
+        onError: () => toast.error("Pace couldn’t finish saving your changes. Reload to retry when you’re online."),
+      });
+    }
+    restore();
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) restore(); };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [profileId, recover]);
 
   // Keyboard shortcut: "n" opens new task (ignored while typing).
   useEffect(() => {
@@ -64,6 +87,10 @@ export function AppShell() {
   }, []);
 
   async function signOut() {
+    if (saveBeforeSignOut.current && !await saveBeforeSignOut.current()) return;
+    // Stop this browser's subscription before invalidating its account session.
+    const { disableWebPush } = await import("@/lib/web-push");
+    await Promise.race([disableWebPush().catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast.error("Couldn't sign out. Please try again.");
@@ -77,7 +104,9 @@ export function AppShell() {
   const initial = (profile?.display_name ?? "P").trim().charAt(0).toUpperCase() || "P";
 
   return (
+    <AppearanceProvider key={user.id} profile={profile} loading={profileLoading || Boolean(profileRecord && !profile)} userId={user.id} saveBeforeSignOut={saveBeforeSignOut}>
     <div className="min-h-screen bg-background">
+      {profile && <DeadlineNotifications profileId={profile.id} timeZone={profile.timezone} />}
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-[15.5rem] flex-col overflow-y-auto overscroll-contain px-5 py-7">
         <Wordmark />
         <Button className="app-new-task-button mt-9 h-11 justify-start gap-2 rounded-xl shadow-card" onClick={() => setAddOpen(true)}>
@@ -86,7 +115,7 @@ export function AppShell() {
         </Button>
         <div className="mt-10 mb-2 px-3"><p className="text-xs font-medium text-muted-foreground">Workspace</p></div>
         <nav className="mt-3 flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -136,5 +165,6 @@ export function AppShell() {
 
       {addOpen && <LazyTaskDialog open={addOpen} onOpenChange={setAddOpen} />}
     </div>
+    </AppearanceProvider>
   );
 }

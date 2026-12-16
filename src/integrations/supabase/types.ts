@@ -14,10 +14,136 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_quick_add_rate_limits: {
+        Row: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          request_count?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          request_count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      browser_push_subscriptions: {
+        Row: {
+          auth_key: string
+          endpoint: string
+          last_sent: string | null
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_key: string
+          endpoint: string
+          last_sent?: string | null
+          p256dh: string
+          user_id?: string
+        }
+        Update: {
+          auth_key?: string
+          endpoint?: string
+          last_sent?: string | null
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      canvas_connections: {
+        Row: {
+          attempted_at: string
+          encrypted_token: string | null
+          fetched_at: string
+          lease_id: string | null
+          lease_until: string | null
+          next_refresh_at: string
+          origin: string
+          snapshot: NonNullable<Json>
+          state: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          encrypted_token?: string | null
+          fetched_at: string
+          lease_id?: string | null
+          lease_until?: string | null
+          next_refresh_at: string
+          origin: string
+          snapshot: NonNullable<Json>
+          state?: string
+          user_id: string
+        }
+        Update: {
+          attempted_at?: string
+          encrypted_token?: string | null
+          fetched_at?: string
+          lease_id?: string | null
+          lease_until?: string | null
+          next_refresh_at?: string
+          origin?: string
+          snapshot?: NonNullable<Json>
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      canvas_preview_rate_limits: {
+        Row: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          request_count: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          request_count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      capture_inbox: {
+        Row: {
+          created_at: string
+          id: string
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          text: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          text?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
           aliases: string[]
           archived: boolean
+          canvas_ref: string | null
           code: string | null
           color: string
           created_at: string
@@ -26,15 +152,17 @@ export type Database = {
           last_accessed_at: string | null
           name: string
           notes: string | null
-          schedule: Json
+          schedule: NonNullable<Json>
           semester: string | null
           teacher: string | null
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[]
           archived?: boolean
+          canvas_ref?: string | null
           code?: string | null
           color?: string
           created_at?: string
@@ -43,7 +171,7 @@ export type Database = {
           last_accessed_at?: string | null
           name: string
           notes?: string | null
-          schedule?: Json
+          schedule?: NonNullable<Json>
           semester?: string | null
           teacher?: string | null
           updated_at?: string
@@ -52,6 +180,7 @@ export type Database = {
         Update: {
           aliases?: string[]
           archived?: boolean
+          canvas_ref?: string | null
           code?: string | null
           color?: string
           created_at?: string
@@ -60,11 +189,39 @@ export type Database = {
           last_accessed_at?: string | null
           name?: string
           notes?: string | null
-          schedule?: Json
+          schedule?: NonNullable<Json>
           semester?: string | null
           teacher?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      feedback_submissions: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          id: string
+          title: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          description: string
+          id: string
+          title: string
+          user_id?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          title?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -82,6 +239,7 @@ export type Database = {
           task_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           course_id?: string | null
@@ -125,6 +283,51 @@ export type Database = {
           },
         ]
       }
+      library_entries: {
+        Row: {
+          course_id: string | null
+          created_at: string
+          file_name: string | null
+          file_path: string | null
+          id: string
+          notes: string
+          title: string
+          url: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id?: string | null
+          created_at?: string
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string
+          title: string
+          url?: string | null
+          user_id?: string
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string
+          title?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_entries_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       milestones: {
         Row: {
           created_at: string
@@ -136,6 +339,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -168,8 +372,9 @@ export type Database = {
       }
       profiles: {
         Row: {
+          appearance: Json | null
           created_at: string
-          dashboard_widgets: Json
+          dashboard_widgets: NonNullable<Json>
           default_duration_minutes: number
           default_priority: string
           default_task_view: string
@@ -185,9 +390,11 @@ export type Database = {
           updated_at: string
           week_starts_on: number
         }
+        ComputedFields: never
         Insert: {
+          appearance?: Json | null
           created_at?: string
-          dashboard_widgets?: Json
+          dashboard_widgets?: NonNullable<Json>
           default_duration_minutes?: number
           default_priority?: string
           default_task_view?: string
@@ -204,8 +411,9 @@ export type Database = {
           week_starts_on?: number
         }
         Update: {
+          appearance?: Json | null
           created_at?: string
-          dashboard_widgets?: Json
+          dashboard_widgets?: NonNullable<Json>
           default_duration_minutes?: number
           default_priority?: string
           default_task_view?: string
@@ -235,6 +443,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           course_id?: string | null
           created_at?: string
@@ -267,6 +476,124 @@ export type Database = {
           },
         ]
       }
+      study_items: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          done: boolean
+          due_date: string | null
+          id: string
+          kind: string
+          space_id: string
+          title: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          kind: string
+          space_id: string
+          title: string
+          url?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          kind?: string
+          space_id?: string
+          title?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_items_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_space_invites: {
+        Row: {
+          code: string
+          expires_at: string
+          space_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          expires_at?: string
+          space_id: string
+        }
+        Update: {
+          code?: string
+          expires_at?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_space_invites_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_space_members: {
+        Row: {
+          space_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          space_id: string
+          user_id: string
+        }
+        Update: {
+          space_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_space_members_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "study_spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_spaces: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       subtasks: {
         Row: {
           created_at: string
@@ -277,6 +604,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -307,6 +635,7 @@ export type Database = {
       }
       tasks: {
         Row: {
+          canvas_ref: string | null
           completed_at: string | null
           course_id: string | null
           created_at: string
@@ -330,7 +659,9 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          canvas_ref?: string | null
           completed_at?: string | null
           course_id?: string | null
           created_at?: string
@@ -355,6 +686,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          canvas_ref?: string | null
           completed_at?: string | null
           course_id?: string | null
           created_at?: string
@@ -407,7 +739,89 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_ai_quick_add_quota: {
+        Args: { p_limit?: number; p_user_id: string; p_window_start: string }
+        Returns: boolean
+      }
+      pace_claim_canvas_refresh: {
+        Args: { p_origin: string; p_user_id?: string }
+        Returns: {
+          encrypted_token: string
+          lease_id: string
+          user_id: string
+        }[]
+      }
+      pace_claim_deadline_push: {
+        Args: { p_now: string }
+        Returns: {
+          auth_key: string
+          endpoint: string
+          p256dh: string
+          user_id: string
+        }[]
+      }
+      pace_consume_canvas_job: { Args: { p_ticket: string }; Returns: boolean }
+      pace_consume_canvas_quota: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
+      pace_create_space: { Args: { p_title: string }; Returns: string }
+      pace_edit_study_item: {
+        Args: { p_due: string; p_item: string; p_title: string; p_url: string }
+        Returns: undefined
+      }
+      pace_import_canvas_course: {
+        Args: {
+          p_assignments: Json
+          p_course: Json
+          p_existing_course?: string
+          p_source: string
+        }
+        Returns: number
+      }
+      pace_invite_to_space: { Args: { p_space: string }; Returns: string }
+      pace_is_space_member: { Args: { p_space: string }; Returns: boolean }
+      pace_join_space: { Args: { p_code: string }; Returns: string }
+      pace_leave_space: { Args: { p_space: string }; Returns: undefined }
+      pace_remove_space_member: {
+        Args: { p_member: string; p_space: string }
+        Returns: undefined
+      }
+      pace_revoke_space_invites: {
+        Args: { p_space: string }
+        Returns: undefined
+      }
+      pace_set_task_completion: {
+        Args: {
+          p_done: boolean
+          p_has_next: boolean
+          p_next_due: string
+          p_next_planned: string
+          p_task: string
+        }
+        Returns: undefined
+      }
+      pace_skip_task_occurrence: {
+        Args: { p_next_due: string; p_next_planned: string; p_task: string }
+        Returns: undefined
+      }
+      pace_study_member_names: {
+        Args: { p_space: string }
+        Returns: {
+          display_name: string
+          user_id: string
+        }[]
+      }
+      pace_submit_feedback: {
+        Args: {
+          p_category: string
+          p_description: string
+          p_submission_id: string
+          p_title: string
+        }
+        Returns: string
+      }
+      pace_valid_appearance: { Args: { value: Json }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

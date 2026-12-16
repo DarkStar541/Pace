@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   ssr: false,
   beforeLoad: async () => {
     // A persisted Supabase session means this is a returning user: skip the
@@ -81,7 +82,7 @@ function DashboardPreview() {
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-muted-foreground">YOUR DAY</p>
-              <h3 className="mt-1 text-3xl font-semibold tracking-tight">A clear start.</h3>
+              <h2 className="mt-1 text-3xl font-semibold tracking-tight">A clear start.</h2>
               <p className="mt-1 text-sm text-muted-foreground">A little progress adds up.</p>
             </div>
             <div className="rounded-xl bg-muted px-3 py-2 text-right">
