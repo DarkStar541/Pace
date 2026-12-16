@@ -24,14 +24,15 @@ function InsightsPage() {
   const tasksQuery = useTasks();
   const sessionsQuery = useFocusSessions();
   const profile = profileQuery.data;
-  const tasks = tasksQuery.data ?? [];
-  const sessions = sessionsQuery.data ?? [];
+  const { data: tasks = [] } = tasksQuery;
+  const { data: sessions = [] } = sessionsQuery;
   const coursesQuery = useCourses();
   const [period, setPeriod] = useState<Period>(30);
   const timeZone = profile?.timezone;
 
+  const today = dateKeyInTimeZone(new Date(), timeZone);
+  const focusByDate = useMemo(() => focusMinutesByDate(sessions, timeZone), [sessions, timeZone]);
   const data = useMemo(() => {
-    const today = dateKeyInTimeZone(new Date(), timeZone);
     const todayDate = keyDate(today);
     const days = Array.from({ length: period }, (_, index) => {
       const date = addDays(todayDate, index - period + 1);
@@ -39,7 +40,7 @@ function InsightsPage() {
       return { key, label: format(date, period === 7 ? "EEE" : "MMM d"), focusMinutes: 0, completedTasks: 0, plannedTasks: 0 };
     });
     const byKey = new Map(days.map((day) => [day.key, day]));
-    const focusByDate = focusMinutesByDate(sessions, timeZone);
+
     for (const [key, minutes] of focusByDate) {
       const bucket = byKey.get(key);
       if (bucket) bucket.focusMinutes = minutes;
@@ -65,24 +66,25 @@ function InsightsPage() {
     const completed = days.reduce((sum, day) => sum + day.completedTasks, 0);
     const planned = days.reduce((sum, day) => sum + day.plannedTasks, 0);
     const average = Math.round(totalFocus / period);
-    return { days, heat, totalFocus, completed, planned, average, activeDays: heat.filter((day) => day.minutes > 0).length };
-  }, [tasks, sessions, period, timeZone]);
+    const perCourse = new Map<string, number>();
+    const perTask = new Map<string, number>();
+    const range = new Set(days.map((day) => day.key));
+    for (const session of sessions) {
+      if (session.kind !== "focus" || !range.has(dateKeyInTimeZone(new Date(session.started_at), timeZone))) continue;
+      if (session.course_id) perCourse.set(session.course_id, (perCourse.get(session.course_id) ?? 0) + session.duration_seconds);
+      if (session.task_id) perTask.set(session.task_id, (perTask.get(session.task_id) ?? 0) + session.duration_seconds);
+    }
+    return { perCourse, perTask, days, heat, totalFocus, completed, planned, average, activeDays: heat.filter((day) => day.minutes > 0).length };
+  }, [tasks, sessions, period, timeZone, focusByDate, today]);
 
-  if (profileQuery.isLoading || tasksQuery.isLoading || sessionsQuery.isLoading) return <QueryState loading loadingLabel="Building your insights…" />;
-  const error = profileQuery.error ?? tasksQuery.error ?? sessionsQuery.error;
-  if (error) return <QueryState error={error} onRetry={() => { void Promise.all([profileQuery.refetch(), tasksQuery.refetch(), sessionsQuery.refetch()]); }} />;
+  if (profileQuery.isLoading || tasksQuery.isLoading || coursesQuery.isLoading || sessionsQuery.isLoading) return <QueryState loading loadingLabel="Building your insights…" />;
+  const error = profileQuery.error ?? tasksQuery.error ?? coursesQuery.error ?? sessionsQuery.error;
+  if (error) return <QueryState error={error} onRetry={() => { void Promise.all([profileQuery.refetch(), tasksQuery.refetch(), coursesQuery.refetch(), sessionsQuery.refetch()]); }} />;
   if (!profile) return <QueryState error={new Error("Your profile is unavailable. Please sign in again.")} />;
 
   const courseNames = new Map((coursesQuery.data ?? []).map((course) => [course.id, course.name]));
   const taskNames = new Map(tasks.map((task) => [task.id, task.title]));
-  const perCourse = new Map<string, number>();
-  const perTask = new Map<string, number>();
-  const range = new Set(data.days.map((day) => day.key));
-  for (const session of sessions) {
-    if (session.kind !== "focus" || !range.has(dateKeyInTimeZone(new Date(session.started_at), timeZone))) continue;
-    if (session.course_id) perCourse.set(session.course_id, (perCourse.get(session.course_id) ?? 0) + session.duration_seconds);
-    if (session.task_id) perTask.set(session.task_id, (perTask.get(session.task_id) ?? 0) + session.duration_seconds);
-  }
+  const { perCourse, perTask } = data;
   const ranked = (totals: Map<string, number>, names: Map<string, string>) => [...totals]
     .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, seconds]) => ({ id, name: names.get(id) ?? "Unavailable item", minutes: Math.round(seconds / 60) }));
   const maxMinutes = Math.max(1, ...data.heat.map((day) => day.minutes));

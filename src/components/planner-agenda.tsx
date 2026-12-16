@@ -5,7 +5,7 @@ import { CalendarTask } from "@/components/calendar-task";
 import type { CalendarFileEvent } from "@/lib/calendar-file";
 import type { Course, Task } from "@/lib/db";
 import { projectRecurringOccurrences } from "@/lib/recurrence";
-import { calendarDays, dateKeyInTimeZone, toDateKey } from "@/lib/task-utils";
+import { calendarDays, clockLabel, dateKeyInTimeZone, toDateKey } from "@/lib/task-utils";
 
 export function PlannerAgenda({
   range,
@@ -29,32 +29,28 @@ export function PlannerAgenda({
   onCreateFromEvent: (event: CalendarFileEvent) => void;
 }) {
   const first = mode === "week" ? startOfWeek(range, { weekStartsOn }) : range;
-  const days = Array.from({ length: mode === "week" ? 7 : 1 }, (_, index) => addDays(first, index));
-  const index = useMemo(() => calendarDays(tasks, timeZone), [tasks, timeZone]);
-  const forecast = projectRecurringOccurrences(
-    tasks,
-    first,
-    days.at(-1) ?? first,
-    new Date(),
-    timeZone,
-  );
-  const clock = new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const start = first.getTime();
   const today = dateKeyInTimeZone(new Date(), timeZone);
+  const index = useMemo(() => calendarDays(tasks, timeZone), [tasks, timeZone]);
+  const days = useMemo(() =>
+    Array.from({ length: mode === "week" ? 7 : 1 }, (_, i) => addDays(new Date(start), i)),
+    [start, mode],
+  );
+  const forecast = useMemo(() => {
+    if (toDateKey(days.at(-1)!) < today) return new Map<string, { task: Task; planned_date: string }[]>();
+    const rows = projectRecurringOccurrences(tasks, days[0]!, days.at(-1)!, new Date(), timeZone);
+    return byDate(rows, (row) => row.planned_date);
+  }, [tasks, days, timeZone, today]);
+  const events = useMemo(() => byDate(imported, (event) =>
+    event.startsAt ? dateKeyInTimeZone(new Date(event.startsAt), timeZone) : event.day,
+  ), [imported, timeZone]);
   return (
     <div className="grid gap-3">
       {days.map((day) => {
         const key = toDateKey(day);
         const dayTasks = index.get(key);
-        const ahead = forecast.filter((item) => item.planned_date === key);
-        const external = imported.filter(
-          (item) =>
-            (item.startsAt ? dateKeyInTimeZone(new Date(item.startsAt), timeZone) : item.day) ===
-            key,
-        );
+        const ahead = forecast.get(key) ?? [];
+        const external = events.get(key) ?? [];
         const hasItems = Boolean(
           dayTasks?.work.length || dayTasks?.deadlines.length || ahead.length || external.length,
         );
@@ -104,7 +100,7 @@ export function PlannerAgenda({
                 >
                   <span className="min-w-0 break-words">{item.title}</span>
                   <span className="text-xs text-muted-foreground">
-                    {item.startsAt ? clock.format(new Date(item.startsAt)) : "All day"} · Imported
+                    {item.startsAt ? clockLabel(new Date(item.startsAt), timeZone) : "All day"} · Imported
                   </span>
                   <Button size="sm" variant="ghost" onClick={() => onCreateFromEvent(item)}>
                     Create task
@@ -118,4 +114,15 @@ export function PlannerAgenda({
       })}
     </div>
   );
+}
+
+function byDate<T>(items: T[], key: (item: T) => string) {
+  const result = new Map<string, T[]>();
+  for (const item of items) {
+    const day = key(item);
+    const group = result.get(day);
+    if (group) group.push(item);
+    else result.set(day, [item]);
+  }
+  return result;
 }

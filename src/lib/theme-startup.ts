@@ -1,4 +1,4 @@
-import { presets } from "@/lib/theme";
+import { presets } from "@/lib/palettes";
 
 const appearancePrefix = "pace:appearance:";
 export const cachedAppearanceKey = (userId: string) => appearancePrefix + userId;

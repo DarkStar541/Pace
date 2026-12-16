@@ -46,28 +46,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (!isStatic(url.pathname) || url.search || request.headers.has("authorization")) return;
-  event.respondWith(
-    (async () => {
-      const cache = await caches.open(CACHE);
-      if (!fixed.has(url.pathname)) {
-        const cached = await cache.match(request);
-        if (cached) return cached;
+  // Keep the network response streaming while the cache is written. Private
+  // browsing or a full disk may disable Cache Storage entirely.
+  const result = (async () => {
+    const cache = await caches.open(CACHE).catch(() => null);
+    if (cache && !fixed.has(url.pathname)) {
+      const cached = await cache.match(request).catch(() => null);
+      if (cached) return { response: cached };
+    }
+    try {
+      const response = await fetch(request);
+      if (
+        cache && response.ok && response.type === "basic" && !response.redirected &&
+        !/private|no-store/i.test(response.headers.get("cache-control") || "")
+      ) {
+        return { response, write: cache.put(request, response.clone()).catch(() => {}) };
       }
-      try {
-        const response = await fetch(request);
-        if (
-          response.ok &&
-          response.type === "basic" &&
-          !/private|no-store/i.test(response.headers.get("cache-control") || "")
-        ) {
-          await cache.put(request, response.clone()).catch(() => {});
-        }
-        return response;
-      } catch {
-        return (await cache.match(request)) || Response.error();
-      }
-    })(),
-  );
+      return { response };
+    } catch {
+      const cached = await cache?.match(request).catch(() => null);
+      return { response: cached || Response.error() };
+    }
+  })();
+  event.respondWith(result.then(({ response }) => response));
+  event.waitUntil(result.then(({ write }) => write));
 });
 
 self.addEventListener("notificationclick", (event) => {

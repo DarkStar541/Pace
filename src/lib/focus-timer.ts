@@ -61,3 +61,24 @@ export function createFocusTimerState(
     kind,
   };
 }
+
+export const focusStorageKey = (profileId: string) => `pace-focus-timer:${profileId}`;
+export const focusChanged = "pace-focus-changed";
+
+export function readFocusTimer(raw: string | null): FocusTimerState | null {
+  if (!raw) return null;
+  try {
+    const timer = JSON.parse(raw) as FocusTimerState;
+    if (!timer || !["focus", "short_break", "long_break"].includes(timer.kind)
+      || !Number.isFinite(timer.startedAt) || !Number.isFinite(timer.endsAt)
+      || !Number.isFinite(timer.accumulatedPausedMs)
+      || !Number.isFinite(timer.plannedSeconds) || timer.plannedSeconds <= 0
+      || (timer.pausedRemainingMs !== null && !Number.isFinite(timer.pausedRemainingMs))
+      || (timer.intention !== undefined && typeof timer.intention !== "string")
+      || (timer.sites !== undefined && (!Array.isArray(timer.sites)
+        || !timer.sites.every((site) => typeof site === "string")))) return null;
+    return timer;
+  } catch {
+    return null;
+  }
+}

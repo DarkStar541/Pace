@@ -3,6 +3,7 @@
   "name": "Pace Focus",
   "version": "1.0.0",
   "description": "Keep your Safari Focus window on the study sites you choose.",
+  "icons": { "192": "pace-192.png", "512": "pace-512.png" },
   "permissions": ["alarms", "storage", "tabs", "webNavigation"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "scripts": ["background.js"] },

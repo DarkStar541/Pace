@@ -1,28 +1,16 @@
 import { useMemo, useState } from "react";
 import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { colorVar, type Course, type Task } from "@/lib/db";
+import { colorVar, useSave, useToggleTask, type Course, type Task } from "@/lib/db";
 import { STATUSES, STATUS_LABEL, calendarDays, dateKeyInTimeZone, isOverdue, parsePlanned, toDateKey } from "@/lib/task-utils";
 import { projectRecurringOccurrences } from "@/lib/recurrence";
 import { CalendarTask } from "@/components/calendar-task";
 import { Button } from "@/components/ui/button";
-import { TaskRow, PRIORITY_CLASS } from "@/components/task-row";
+import { PRIORITY_CLASS } from "@/lib/task-priority";
+import { TaskRow } from "@/components/task-row";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 type ViewProps = { tasks: Task[]; courses: Map<string, Course>; onOpen: (t: Task) => void; timeZone?: string | undefined };
-
-function useMove() {
-  const qc = useQueryClient();
-  return async (id: string, patch: Partial<Task>) => {
-    qc.setQueryData<Task[]>(["tasks"], (old) => old?.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-    const { error } = await supabase.from("tasks").update(patch).eq("id", id);
-    if (error) toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["tasks"] });
-  };
-}
 
 export function ListView({ tasks, courses, onOpen, timeZone }: ViewProps) {
   const groups = useMemo(() => {
@@ -69,7 +57,8 @@ export function ListView({ tasks, courses, onOpen, timeZone }: ViewProps) {
 }
 
 export function BoardView({ tasks, courses, onOpen, timeZone }: ViewProps) {
-  const move = useMove();
+  const move = useSave("tasks");
+  const toggle = useToggleTask();
   const [over, setOver] = useState<string | null>(null);
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -83,7 +72,10 @@ export function BoardView({ tasks, courses, onOpen, timeZone }: ViewProps) {
             onDrop={(e) => {
               setOver(null);
               const id = e.dataTransfer.getData("text/task");
-              if (id) move(id, { status: s, completed_at: s === "done" ? new Date().toISOString() : null });
+              const task = tasks.find((item) => item.id === id);
+              if (!task || task.status === s) return;
+              if (s === "done") toggle.mutate(task);
+              else move.mutate({ id, status: s, completed_at: null });
             }}
             className={cn("min-h-40 rounded-2xl bg-muted/50 p-3 transition-colors", over === s && "bg-accent")}
           >
@@ -125,7 +117,7 @@ export function BoardView({ tasks, courses, onOpen, timeZone }: ViewProps) {
 export function CalendarView({ tasks, courses, onOpen, weekStartsOn = 1, timeZone }: ViewProps & { weekStartsOn?: 0 | 1 }) {
   const [month, setMonth] = useState(() => startOfMonth(parsePlanned(dateKeyInTimeZone(new Date(), timeZone)) ?? new Date()));
   const [mode, setMode] = useState<"planned" | "due">("planned");
-  const move = useMove();
+  const move = useSave("tasks");
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month), { weekStartsOn });
     const end = endOfWeek(endOfMonth(month), { weekStartsOn });
@@ -161,7 +153,7 @@ export function CalendarView({ tasks, courses, onOpen, weekStartsOn = 1, timeZon
           ))}
         </div>
         <Button size="icon" variant="ghost" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month"><ChevronLeft className="size-4" /></Button>
-        <Button size="sm" variant="outline" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>
+        <Button size="sm" variant="outline" onClick={() => setMonth(startOfMonth(parsePlanned(todayKey) ?? new Date()))}>Today</Button>
         <Button size="icon" variant="ghost" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month"><ChevronRight className="size-4" /></Button>
       </div>
       {mode === "planned" && <p className="mb-2 text-xs text-muted-foreground">Drag a task to another day to reschedule when you'll work on it. Deadlines don't change.</p>}
@@ -176,7 +168,7 @@ export function CalendarView({ tasks, courses, onOpen, weekStartsOn = 1, timeZon
             <div
               key={key}
               onDragOver={(e) => mode === "planned" && e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); if (mode !== "planned") return; const id = e.dataTransfer.getData("text/task"); if (id) move(id, { planned_date: key }); }}
+              onDrop={(e) => { e.preventDefault(); if (mode !== "planned") return; const id = e.dataTransfer.getData("text/task"); if (id) move.mutate({ id, planned_date: key }); }}
               aria-label={key}
               className={cn("min-h-20 bg-card p-1 md:min-h-28", !isSameMonth(d, month) && "bg-muted/40 text-muted-foreground")}
             >

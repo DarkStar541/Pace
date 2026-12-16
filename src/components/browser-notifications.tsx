@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/help-hint";
 import { useQuery } from "@tanstack/react-query";
+import { focusStorageKey, focusChanged, readFocusTimer } from "@/lib/focus-timer";
 import { tasksQuery } from "@/lib/db";
 import { dateKeyInTimeZone, uniqueDeadlineTasks } from "@/lib/task-utils";
 import {
@@ -46,49 +47,54 @@ export function DeadlineNotifications({
 
   useEffect(() => {
     if (!enabled) return;
+    const key = focusStorageKey(profileId);
+    let timeout: number | undefined;
     const check = () => {
+      window.clearTimeout(timeout);
       try {
-        const raw = localStorage.getItem(`pace-focus-timer:${profileId}`);
-        if (!raw) return;
-        const timer = JSON.parse(raw) as {
-          pausedRemainingMs: number | null;
-          startedAt: number;
-          endsAt: number;
-          kind: string;
-        };
-        const delay = Date.now() - timer.endsAt;
-        if (
-          timer.pausedRemainingMs === null &&
-          delay >= 0 &&
-          delay <= 43_200_000 &&
-          Number.isFinite(timer.startedAt)
-        ) {
+        const timer = readFocusTimer(localStorage.getItem(key));
+        if (!timer || timer.pausedRemainingMs !== null) return;
+        const delay = timer.endsAt - Date.now();
+        if (delay > 0) {
+          timeout = window.setTimeout(check, Math.min(delay, 2_147_483_647));
+        } else if (delay >= -43_200_000) {
           notifyFocusOnce(profileId, timer.startedAt, timer.kind);
         }
       } catch {
         /* Browser storage is optional. */
       }
     };
+    const sync = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) check();
+    };
     check();
-    const timer = window.setInterval(check, 1_000);
+    window.addEventListener(focusChanged, check);
+    window.addEventListener("storage", sync);
     document.addEventListener("visibilitychange", check);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+      window.removeEventListener(focusChanged, check);
+      window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", check);
     };
   }, [enabled, profileId]);
 
   useEffect(() => {
     if (!enabled || !tasks) return;
+    let lastDay = "";
+    let count = 0;
     const check = () => {
       if (!remindersEnabled(profileId)) return;
       const day = dateKeyInTimeZone(new Date(), timeZone);
-      const count = uniqueDeadlineTasks(tasks).filter(
-        (task) =>
-          task.status !== "done" &&
-          task.due_at &&
-          dateKeyInTimeZone(new Date(task.due_at), timeZone) === day,
-      ).length;
+      if (lastDay !== day) {
+        lastDay = day;
+        count = uniqueDeadlineTasks(tasks).filter(
+          (task) =>
+            task.status !== "done" &&
+            task.due_at &&
+            dateKeyInTimeZone(new Date(task.due_at), timeZone) === day,
+        ).length;
+      }
       remindOncePerDay(profileId, day, count);
     };
     check();

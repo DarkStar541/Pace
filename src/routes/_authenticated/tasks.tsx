@@ -38,7 +38,7 @@ function TasksPage() {
   useEffect(() => { if (profile?.default_task_view) setView(profile.default_task_view); }, [profile?.default_task_view]);
 
   const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
-  const filtered = tasks.filter((t) => (!courseFilter || t.course_id === courseFilter) && (showDone || view === "board" || t.status !== "done"));
+  const filtered = useMemo(() => tasks.filter((t) => (!courseFilter || t.course_id === courseFilter) && (showDone || view === "board" || t.status !== "done")), [tasks, courseFilter, showDone, view]);
 
   if (tasksQuery.isLoading || coursesQuery.isLoading || profileQuery.isLoading) return <QueryState loading loadingLabel="Loading your tasks…" />;
   const queryError = tasksQuery.error ?? coursesQuery.error ?? profileQuery.error;

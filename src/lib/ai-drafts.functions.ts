@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const aiTaskDrafts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ text: z.string().trim().min(1).max(1500), today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -34,8 +34,9 @@ export const aiTaskDrafts = createServerFn({ method: "POST" })
         },
       });
       return { drafts: JSON.stringify(drafts), error: null };
-    } catch (error) {
-      console.error("AI quick add failed", error);
+    } catch {
+      // Provider errors can contain private capture text.
+      console.error("AI quick add failed");
       return { drafts: "", error: "AI couldn't read that capture." };
     }
   });

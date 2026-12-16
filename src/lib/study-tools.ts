@@ -26,12 +26,18 @@ export function useStudyMutation<Input, Result>(
   });
 }
 
+// A teammate can change a space while this tab is away.
+export const sharedQueryOptions = {
+  staleTime: 30_000,
+  refetchOnWindowFocus: true,
+  retry: (attempt: number, error: Error) => attempt < 2 && !missingStudySchema(error),
+};
+
 export const spacesQuery = queryOptions({
   queryKey: ["study_spaces"],
   queryFn: async () =>
     resultData(await supabase.from("study_spaces").select("*").order("created_at")),
-  staleTime: 30_000,
-  retry: (attempt, error) => attempt < 2 && !missingStudySchema(error),
+  ...sharedQueryOptions,
 });
 
 export const studyItemsQuery = (spaceId: string) =>
@@ -42,8 +48,7 @@ export const studyItemsQuery = (spaceId: string) =>
         await supabase.from("study_items").select("*").eq("space_id", spaceId).order("created_at"),
       ),
     enabled: Boolean(spaceId),
-    staleTime: 30_000,
-    retry: (attempt, error) => attempt < 2 && !missingStudySchema(error),
+    ...sharedQueryOptions,
   });
 
 export function missingStudySchema(error: unknown) {
