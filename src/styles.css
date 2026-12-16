@@ -842,11 +842,15 @@ html.theme-neutral .dashboard-stat .text-destructive {
 }
 
 
-/* The rail remains scrollable on short windows without a separate scrollbar track. */
+/* Keep native scrolling on the workspace and sidebar without visible tracks. */
+html:has(.app-main),
+body:has(.app-main),
 .app-sidebar,
 .app-sidebar nav {
   scrollbar-width: none;
 }
+html:has(.app-main)::-webkit-scrollbar,
+body:has(.app-main)::-webkit-scrollbar,
 .app-sidebar::-webkit-scrollbar,
 .app-sidebar nav::-webkit-scrollbar {
   display: none;
@@ -1101,6 +1105,13 @@ html.theme-neutral .dashboard-customize-layout > [data-widget="calendar"] {
 }
 .dashboard-ai-quick-add .dashboard-widget-heading {
   border-bottom-color: color-mix(in srgb, var(--primary) 18%, var(--border));
+}
+.dashboard-ai-quick-add textarea {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-ai-quick-add {
