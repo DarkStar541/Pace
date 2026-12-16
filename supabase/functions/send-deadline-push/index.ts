@@ -86,6 +86,14 @@ Deno.serve(async (request) => {
   const mailKey = Deno.env.get("RESEND_API_KEY");
   const mailFrom = Deno.env.get("PACE_EMAIL_FROM");
 
+  // The guard above guarantees these, but the checker does not carry that
+  // narrowing into the send closure below.
+  const vapid: { subject: string; publicKey: string; privateKey: string } = {
+    subject: contact as string,
+    publicKey: publicKey as string,
+    privateKey: privateKey as string,
+  };
+
   const admin = createClient(url, serverKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -181,7 +189,7 @@ Deno.serve(async (request) => {
               {
                 TTL: 3_600,
                 timeout: 4_000,
-                vapidDetails: { subject: contact, publicKey, privateKey },
+                vapidDetails: vapid,
               },
             );
             delivered++;
