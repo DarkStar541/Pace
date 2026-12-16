@@ -1,0 +1,54 @@
+name: Pace background reminders
+
+# The clock for reminders that must arrive with no Pace tab open. Either this
+# workflow or the pg_cron job in scripts/schedule-reminders.sql is enough; both
+# are safe to run together because pace_claim_reminder makes each reminder
+# send exactly once.
+
+on:
+  schedule:
+    # Every 10 minutes. GitHub can delay scheduled runs at busy times, which is
+    # fine for reminders that are claimed once per local day.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pace-reminders
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    name: Call the reminder worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the secret is configured
+        env:
+          PACE_CRON_SECRET: ${{ secrets.PACE_CRON_SECRET }}
+        run: |
+          if [ -z "${PACE_CRON_SECRET}" ]; then
+            echo "::error::Add PACE_CRON_SECRET under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Run the worker
+        env:
+          PACE_CRON_SECRET: ${{ secrets.PACE_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          url="https://hghnknmgfwcaylgggfgg.supabase.co/functions/v1/send-deadline-push"
+          code=$(curl -sS --max-time 60 -o response.json -w '%{http_code}' \
+            -X POST "$url" \
+            -H 'content-type: application/json' \
+            -H "x-pace-cron-secret: ${PACE_CRON_SECRET}" \
+            --data '{}')
+          cat response.json
+          if [ "$code" != "200" ]; then
+            echo "::error::Reminder worker returned HTTP $code"
+            exit 1
+          fi
+          # A 200 with nothing delivered is normal: nothing was due this tick.
+          echo "Reminder worker tick completed."

@@ -42,8 +42,7 @@ export function useCaptureReview() {
           if (mode === "cloud") {
             const reply = await askAI({ data: { text, today: dateKeyInTimeZone(new Date(), timeZone) } });
             if (reply.error) throw new Error(reply.error);
-            const output = JSON.parse(reply.drafts) as unknown;
-            result = model.validateModelDrafts(JSON.stringify(output), active).map((draft) => ({
+            result = model.validateModelDrafts(reply.drafts, active).map((draft) => ({
               ...draft,
               estimatedMinutes: draft.estimatedMinutes ?? defaults.estimatedMinutes,
             }));

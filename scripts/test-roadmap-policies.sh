@@ -324,8 +324,56 @@ DO $$ DECLARE n integer; BEGIN
   IF public.pace_consume_canvas_quota('00000000-0000-0000-0000-000000000101') THEN
     RAISE EXCEPTION 'Canvas quota did not stop the thirteenth request';
   END IF;
-  IF (SELECT count(*) FROM public.pace_claim_deadline_push('2026-12-08T09:00Z')) <> 1 THEN RAISE EXCEPTION 'Due reminder was not claimed'; END IF;
-  IF (SELECT count(*) FROM public.pace_claim_deadline_push('2026-12-08T09:00Z')) <> 0 THEN RAISE EXCEPTION 'Reminder was claimed twice'; END IF;
+  -- Background reminders: one claim per reminder slot and channel.
+  IF NOT public.pace_claim_reminder('00000000-0000-0000-0000-000000000101', 'due:task:2026-12-08', 'push', 'due') THEN
+    RAISE EXCEPTION 'Background reminder was not claimed';
+  END IF;
+  IF public.pace_claim_reminder('00000000-0000-0000-0000-000000000101', 'due:task:2026-12-08', 'push', 'due') THEN
+    RAISE EXCEPTION 'Background reminder was claimed twice';
+  END IF;
+  IF NOT public.pace_claim_reminder('00000000-0000-0000-0000-000000000101', 'due:task:2026-12-08', 'email', 'due') THEN
+    RAISE EXCEPTION 'Email fallback slot was blocked by the push claim';
+  END IF;
+  IF NOT public.pace_claim_reminder('00000000-0000-0000-0000-000000000101', 'due:task:2026-12-09', 'push', 'due') THEN
+    RAISE EXCEPTION 'The next local day was not a fresh reminder slot';
+  END IF;
+  IF (SELECT count(*) FROM pg_proc WHERE proname = 'pace_claim_deadline_push') <> 0 THEN
+    RAISE EXCEPTION 'The retired deadline claim function is still installed';
+  END IF;
+  INSERT INTO public.reminder_runs (pushed, mailed, skipped, expired) VALUES (1, 0, 0, 0);
+END $$;
+RESET ROLE;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
+DO $$ DECLARE saved public.notification_settings; seen integer; touched integer; BEGIN
+  IF has_table_privilege('authenticated', 'public.notification_log', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.reminder_runs', 'SELECT')
+     OR has_function_privilege('authenticated', 'public.pace_claim_reminder(uuid,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'The reminder ledger or claim function is reachable from the app';
+  END IF;
+  IF NOT has_table_privilege('authenticated', 'public.notification_settings', 'UPDATE') THEN
+    RAISE EXCEPTION 'Accounts cannot save their reminder settings';
+  END IF;
+  INSERT INTO public.notification_settings DEFAULT VALUES RETURNING * INTO saved;
+  IF saved.user_id <> auth.uid() OR saved.digest_hour <> 7 OR saved.planned_hour <> 17
+     OR saved.digest_enabled IS NOT TRUE OR saved.due_enabled IS NOT TRUE
+     OR saved.email_fallback IS NOT FALSE THEN
+    RAISE EXCEPTION 'Reminder settings defaults are wrong: %', saved;
+  END IF;
+  BEGIN
+    UPDATE public.notification_settings SET digest_hour = 24 WHERE user_id = auth.uid();
+    RAISE EXCEPTION 'An out-of-range digest hour was accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  SELECT count(*) INTO seen FROM public.notification_settings;
+  IF seen <> 1 THEN RAISE EXCEPTION 'Account sees % reminder settings rows', seen; END IF;
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000102', true);
+  SELECT count(*) INTO seen FROM public.notification_settings;
+  IF seen <> 0 THEN RAISE EXCEPTION 'Another account can read reminder settings';
+  END IF;
+  UPDATE public.notification_settings SET digest_hour = 9;
+  GET DIAGNOSTICS touched = ROW_COUNT;
+  IF touched <> 0 THEN RAISE EXCEPTION 'Another account can change reminder settings'; END IF;
 END $$;
 SQL
-echo 'RLS, single-use invites, recurrence, push claims, Canvas refresh, Cloud Quick Add quotas, feedback, and appearance checks passed.'
+echo 'RLS, single-use invites, recurrence, background reminder claims, Canvas refresh, Cloud Quick Add quotas, feedback, and appearance checks passed.'

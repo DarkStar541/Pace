@@ -1,5 +1,5 @@
 // Recurrence engine for repeating tasks. Pure functions, tested in src/test/recurrence.test.ts.
-import { addDays, addMonths, addYears, startOfDay, startOfWeek } from "date-fns";
+import { addDays, addMonths, addYears, differenceInCalendarDays, startOfDay } from "date-fns";
 import { dateKeyInTimeZone, parsePlanned, toDateKey, type TaskLike } from "./task-utils";
 
 export type RecurrenceRule = {
@@ -23,7 +23,7 @@ export const RECURRENCE_OPTIONS = [
 export const WEEKDAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 
 const intervalOf = (r: RecurrenceRule) => Math.max(1, Math.min(365, Math.floor(r.recurrence_interval ?? 1)));
-const DAY_MS = 24 * 60 * 60 * 1000;
+
 
 /** The next occurrence strictly after `from`, or null when the rule ends first. */
 export function nextOccurrenceDate(rule: RecurrenceRule, from: Date): Date | null {
@@ -42,17 +42,12 @@ export function nextOccurrenceDate(rule: RecurrenceRule, from: Date): Date | nul
     case "weekly": {
       const days = [...new Set((rule.recurrence_days ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))];
       if (days.length) {
-        // Selected weekdays may still occur later in the current week. Subsequent
-        // eligible weeks are anchored to the week containing the current occurrence.
-        const anchorWeek = startOfWeek(from, { weekStartsOn: 0 });
-        for (let offset = 1; offset <= 7 * n + 6; offset++) {
-          const candidate = addDays(from, offset);
-          const weekOffset = Math.floor((startOfDay(candidate).getTime() - startOfDay(anchorWeek).getTime()) / (7 * DAY_MS));
-          if (weekOffset % n === 0 && days.includes(candidate.getDay())) {
-            next = candidate;
-            break;
-          }
-        }
+        // Calendar arithmetic stays correct across 23- and 25-hour days.
+        const weekday = from.getDay();
+        const offset = Math.min(...days.map((day) =>
+          day > weekday ? day - weekday : 7 * n + day - weekday,
+        ));
+        next = addDays(from, offset);
       } else {
         next = addDays(from, 7 * n);
       }
@@ -83,8 +78,19 @@ export function nextOccurrenceDate(rule: RecurrenceRule, from: Date): Date | nul
  * daily task completed a week late lands on today, not a week ago.
  */
 export function nextPendingOccurrence(rule: RecurrenceRule, scheduled: Date, now = new Date(), timeZone?: string | null): Date | null {
+  return nextOnOrAfter(rule, scheduled, parsePlanned(dateKeyInTimeZone(now, timeZone)) ?? startOfDay(now));
+}
+
+function nextOnOrAfter(rule: RecurrenceRule, scheduled: Date, today: Date) {
+  // Skip elapsed fixed intervals in one jump, even for a distant month view.
+  if (["daily", "custom", "biweekly"].includes(rule.recurrence) ||
+      (rule.recurrence === "weekly" && !rule.recurrence_days?.length)) {
+    const stride = intervalOf(rule) * (rule.recurrence === "biweekly" ? 14 : rule.recurrence === "weekly" ? 7 : 1);
+    const steps = Math.max(1, Math.ceil(differenceInCalendarDays(today, scheduled) / stride));
+    const next = addDays(scheduled, steps * stride);
+    return rule.recurrence_end && toDateKey(next) > rule.recurrence_end ? null : next;
+  }
   let next = nextOccurrenceDate(rule, scheduled);
-  const today = parsePlanned(dateKeyInTimeZone(now, timeZone)) ?? startOfDay(now);
   let guard = 0;
   while (next && startOfDay(next) < today && guard++ < 10000) {
     next = nextOccurrenceDate(rule, next);
@@ -126,6 +132,9 @@ export function projectRecurringOccurrences<T extends TaskLike & RecurrenceRule>
   }
   const startKey = toDateKey(rangeStart);
   const endKey = toDateKey(rangeEnd);
+  const today = dateKeyInTimeZone(now, timeZone);
+  if (endKey < today) return [];
+  const firstDay = parsePlanned(startKey > today ? startKey : today)!;
   const projected: ProjectedOccurrence<T>[] = [];
   for (const group of groups.values()) {
     // Only an actionable occurrence keeps a recurring series alive. If every
@@ -139,7 +148,7 @@ export function projectRecurringOccurrences<T extends TaskLike & RecurrenceRule>
     if (!anchor) continue;
     const rule = { ...anchorTask, recurrence_end: effectiveRecurrenceEnd(anchorTask, timeZone) };
     const existingDates = new Set(group.map((task) => task.planned_date));
-    let next = nextPendingOccurrence(rule, anchor, now, timeZone);
+    let next = nextOnOrAfter(rule, anchor, firstDay);
     let guard = 0;
     while (next && toDateKey(next) <= endKey && guard++ < 400) {
       const key = toDateKey(next);

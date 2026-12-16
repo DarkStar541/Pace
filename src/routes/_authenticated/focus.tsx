@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyFocusOnce } from "@/lib/browser-notifications";
+import { armFocusChime, playFocusChime } from "@/lib/focus-chime";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink, Pause, Play, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTodayFocusSessions, useProfile, useTasks } from "@/lib/db";
@@ -10,8 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { QueryState } from "@/components/query-state";
-import { dateKeyInTimeZone } from "@/lib/task-utils";
-import { createFocusTimerState, elapsedSeconds, pauseClock, remainingSeconds, resumeClock, type FocusTimerState, type FocusSessionKind } from "@/lib/focus-timer";
+import { focusStorageKey, focusChanged, readFocusTimer, createFocusTimerState, elapsedSeconds, pauseClock, remainingSeconds, resumeClock, type FocusTimerState, type FocusSessionKind } from "@/lib/focus-timer";
 import { maxFocusSites, normalizeFocusSite, openStudyLauncher, sendFocusMessage } from "@/lib/focus-sites";
 
 export const Route = createFileRoute("/_authenticated/focus")({
@@ -29,10 +29,10 @@ function FocusPage() {
   const tasksQuery = useTasks();
   const profile = profileQuery.data;
   const sessionsQuery = useTodayFocusSessions(profile?.timezone, !profileQuery.isLoading && !!profile);
-  const tasks = tasksQuery.data ?? [];
-  const sessions = sessionsQuery.data ?? [];
+  const { data: tasks = [] } = tasksQuery;
+  const { data: sessions = [] } = sessionsQuery;
   const queryClient = useQueryClient();
-  const saveSession = useMutation({
+  const { mutateAsync: saveSession, isPending: saving } = useMutation({
     mutationFn: async (row: import("@/integrations/supabase/types").Database["public"]["Tables"]["focus_sessions"]["Insert"]) => {
       const result = row.id
         ? await supabase.from("focus_sessions").upsert(row, { onConflict: "id", ignoreDuplicates: true })
@@ -51,23 +51,36 @@ function FocusPage() {
   const [mode, setMode] = useState<TimerKind>("focus");
   const [timer, setTimer] = useState<TimerState | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  const currentTimer = useRef<TimerState | null>(null);
   const studyLauncher = useRef<{ sessionId: string | undefined; popup: Window } | null>(null);
   const finishing = useRef(false);
   const automaticAttempt = useRef<number | null>(null);
-  const storageKey = profile ? `pace-focus-timer:${profile.id}` : null;
+  const storageKey = profile ? focusStorageKey(profile.id) : null;
 
   useEffect(() => {
     let active = true;
-    void sendFocusMessage({ type: "status" }).then((ready) => {
-      if (active) setExtensionReady(ready);
-    });
-    return () => { active = false; };
+    let checking = false;
+    async function refreshExtension() {
+      if (checking) return;
+      checking = true;
+      try {
+        const ready = await sendFocusMessage({ type: "status" });
+        if (active) setExtensionReady(ready);
+      } finally {
+        checking = false;
+      }
+    }
+    void refreshExtension();
+    window.addEventListener("focus", refreshExtension);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshExtension);
+    };
   }, []);
 
   useEffect(() => {
     if (!profile?.id) return;
-    setRestoredKey(null);
+    currentTimer.current = null;
     setTimer(null);
     setSelectedTask("");
     setIntention("");
@@ -80,14 +93,14 @@ function FocusPage() {
     try {
       const pendingTaskKey = `pace-focus-next-task:${profile.id}`;
       const pendingTaskId = localStorage.getItem(pendingTaskKey);
-      const saved = localStorage.getItem(`pace-focus-timer:${profile.id}`);
-      if (saved) {
-        const parsed = JSON.parse(saved) as TimerState;
-        if (parsed && typeof parsed.startedAt === "number" && typeof parsed.endsAt === "number" && typeof parsed.accumulatedPausedMs === "number" && typeof parsed.plannedSeconds === "number" && ["focus", "short_break", "long_break"].includes(parsed.kind) && (parsed.pausedRemainingMs === null || typeof parsed.pausedRemainingMs === "number")) {
-          setTimer(parsed);
-          setSelectedTask(parsed.taskId ?? "");
-          setMode(parsed.kind);
-        }
+      const parsed = readFocusTimer(localStorage.getItem(focusStorageKey(profile.id)));
+      if (parsed) {
+        currentTimer.current = parsed;
+        setTimer(parsed);
+        setNow(Date.now());
+        setSelectedTask(parsed.taskId ?? "");
+        setMode(parsed.kind);
+        setDuration(parsed.plannedSeconds / 60);
       } else if (pendingTaskId) {
         setSelectedTask(pendingTaskId);
       }
@@ -95,54 +108,86 @@ function FocusPage() {
     } catch {
       // The timer still works when browser storage is disabled.
     }
-    setRestoredKey(`pace-focus-timer:${profile.id}`);
   }, [profile?.id, profile?.focus_minutes]);
 
   useEffect(() => {
     if (!timer || timer.pausedRemainingMs !== null) return;
 
-    // Background tabs throttle timers; reconcile immediately on return.
+    // Wake at visible second boundaries, then stop when the clock expires.
+    let timeout: number | undefined;
     const syncClock = () => {
-      setNow(Date.now());
+      window.clearTimeout(timeout);
+      const current = Date.now();
+      setNow(current);
+      const left = timer.endsAt - current;
+      if (left > 0) timeout = window.setTimeout(syncClock, left % 1000 || 1000);
     };
     syncClock();
     document.addEventListener("visibilitychange", syncClock);
-    const id = window.setInterval(syncClock, 500);
     return () => {
-      window.clearInterval(id);
+      window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", syncClock);
     };
   }, [timer]);
 
-  useEffect(() => {
-    if (!storageKey || restoredKey !== storageKey) return;
+  // Persist each user action synchronously. Restoring or receiving a storage
+  // event must never write a stale timer back over a newer one in another tab.
+  const updateTimer = useCallback((next: TimerState | null) => {
+    currentTimer.current = next;
+    setTimer(next);
+    if (!storageKey) return;
     try {
-      if (timer) localStorage.setItem(storageKey, JSON.stringify(timer));
+      if (next) localStorage.setItem(storageKey, JSON.stringify(next));
       else localStorage.removeItem(storageKey);
+      window.dispatchEvent(new Event(focusChanged));
     } catch { /* Continue in memory. */ }
-  }, [timer, storageKey, restoredKey]);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    const sync = (event: StorageEvent) => {
+      if (event.key !== storageKey && event.key !== null) return;
+      let next: TimerState | null;
+      try {
+        next = readFocusTimer(localStorage.getItem(storageKey));
+      } catch { return; }
+      currentTimer.current = next;
+      setTimer(next);
+      setNow(Date.now());
+      if (next) {
+        setMode(next.kind);
+        setDuration(next.plannedSeconds / 60);
+        setSelectedTask(next.taskId ?? "");
+      }
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [storageKey]);
 
   const plannedSeconds = timer?.plannedSeconds ?? duration * 60;
-  const remaining = timer
-    ? Math.max(0, Math.ceil((timer.pausedRemainingMs ?? Math.max(0, timer.endsAt - now)) / 1000))
-    : plannedSeconds;
-  const selected = timer ? (timer.taskId ? tasks.find((task) => task.id === timer.taskId) : undefined) : tasks.find((task) => task.id === selectedTask);
-  const todaySessions = sessions.filter((session) => session.kind === "focus" && dateKeyInTimeZone(new Date(session.started_at), profile?.timezone) === dateKeyInTimeZone(new Date(), profile?.timezone));
-  const todayMinutes = Math.round(todaySessions.reduce((sum, session) => sum + session.duration_seconds, 0) / 60);
-  const activeTasks = tasks.filter((task) => task.status !== "done");
+  const remaining = timer ? remainingSeconds(timer, now) : plannedSeconds;
+  const taskIndex = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const selected = taskIndex.get(timer ? timer.taskId ?? "" : selectedTask);
+  // The shared query is already restricted to the profile's current calendar day.
+  const todaySessions = useMemo(() => sessions.filter((session) => session.kind === "focus"), [sessions]);
+  const todayMinutes = useMemo(() =>
+    Math.round(todaySessions.reduce((sum, session) => sum + session.duration_seconds, 0) / 60),
+    [todaySessions]);
+  const completedCount = useMemo(() => todaySessions.filter((session) => session.completed).length, [todaySessions]);
+  const activeTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
 
-  async function finish(completed: boolean) {
+  const finish = useCallback(async (completed: boolean) => {
     if (!timer || !profile || finishing.current) return;
     finishing.current = true;
-    const end = Date.now();
+    const end = completed ? timer.endsAt : Date.now();
     const started = new Date(timer.startedAt);
     const seconds = elapsedSeconds(timer, end);
     try {
-      await saveSession.mutateAsync({
+      await saveSession({
         ...(timer.sessionId && { id: timer.sessionId }),
         user_id: profile.id,
-        task_id: timer.taskId,
-        course_id: timer.kind === "focus" ? tasks.find((task) => task.id === timer.taskId)?.course_id ?? null : null,
+        task_id: selected?.id ?? null,
+        course_id: timer.kind === "focus" ? selected?.course_id ?? null : null,
         kind: timer.kind,
         started_at: started.toISOString(),
         ended_at: new Date(end).toISOString(),
@@ -151,7 +196,7 @@ function FocusPage() {
         completed,
       });
       if (timer.sessionId) void sendFocusMessage({ type: "stop", sessionId: timer.sessionId });
-      setTimer(null);
+      if (currentTimer.current === timer) updateTimer(null);
       if (completed) notifyFocusOnce(profile.id, timer.startedAt, timer.kind);
       toast.success(completed ? (timer.kind === "focus" ? "Focus session completed" : "Break completed") : "Session saved");
     } catch (error) {
@@ -159,14 +204,17 @@ function FocusPage() {
     } finally {
       finishing.current = false;
     }
-  }
+  }, [timer, profile, plannedSeconds, selected, saveSession, updateTimer]);
 
   useEffect(() => {
-    if (timer && timer.pausedRemainingMs === null && remaining === 0 && automaticAttempt.current !== timer.startedAt) {
+    if (!profile || !timer || currentTimer.current !== timer || timer.pausedRemainingMs !== null || remaining !== 0) return;
+    playFocusChime(profile.id, timer);
+    if (tasksQuery.isPending || tasksQuery.error) return;
+    if (automaticAttempt.current !== timer.startedAt) {
       automaticAttempt.current = timer.startedAt;
       void finish(true);
     }
-  }, [remaining, timer, finish]);
+  }, [remaining, timer, profile, finish, tasksQuery.isPending, tasksQuery.error]);
 
   function sitesWithInput() {
     if (!siteInput.trim()) return sites;
@@ -217,7 +265,8 @@ function FocusPage() {
       sessionId: crypto.randomUUID(),
       ...(mode === "focus" && { intention: intention.trim(), sites: studySites }),
     };
-    setTimer(session);
+    if (profile) armFocusChime(profile.id, session);
+    updateTimer(session);
     setNow(startAt);
     setIntention("");
     setSites([]);
@@ -233,20 +282,21 @@ function FocusPage() {
     }
   }
   function pause() {
-    if (!timer || timer.pausedRemainingMs !== null) return;
-    setTimer(pauseClock(timer));
+    if (!timer || timer.pausedRemainingMs !== null || !remainingSeconds(timer)) return;
+    updateTimer(pauseClock(timer));
     if (timer.sessionId) void sendFocusMessage({ type: "clock", sessionId: timer.sessionId, endsAt: null });
   }
   function resume() {
     if (!timer || timer.pausedRemainingMs === null) return;
     const resumed = resumeClock(timer);
-    setTimer(resumed);
+    if (profile) armFocusChime(profile.id, resumed);
+    updateTimer(resumed);
     if (resumed.sessionId) void sendFocusMessage({ type: "clock", sessionId: resumed.sessionId, endsAt: resumed.endsAt });
     setNow(Date.now());
   }
   function reset() {
     if (timer?.sessionId) void sendFocusMessage({ type: "stop", sessionId: timer.sessionId });
-    setTimer(null);
+    updateTimer(null);
     finishing.current = false;
   }
 
@@ -273,8 +323,8 @@ function FocusPage() {
             </svg>
             <div><p className="font-display text-6xl font-semibold tabular-nums tracking-tight">{formatTime(remaining)}</p><p className="mt-2 text-sm text-muted-foreground">{timer ? (timer.pausedRemainingMs === null ? "Time remaining" : "Paused") : `${duration} minute session`}</p></div>
           </div>
-          {!timer && mode === "focus" && todaySessions.filter((session) => session.completed).length > 0
-            && todaySessions.filter((session) => session.completed).length % Math.max(2, profile.long_break_every) === 0
+          {!timer && mode === "focus" && completedCount > 0
+            && completedCount % Math.max(2, profile.long_break_every) === 0
             && <p className="mb-3 text-sm text-muted-foreground">You’ve reached your long-break interval.</p>}
           {!timer && <div className="mx-auto mb-5 max-w-sm space-y-3 text-left">
             <div className="flex flex-wrap gap-2">
@@ -355,9 +405,9 @@ function FocusPage() {
           {timer && (timer.intention || selected) && <p className="mb-5 break-words text-sm text-muted-foreground">Working on <span className="font-medium text-foreground">{timer.intention || selected?.title}</span></p>}
           <div className="flex flex-wrap justify-center gap-2">
             {!timer ? <Button size="lg" onClick={start}><Play className="mr-2 size-4" /> Start {mode === "focus" ? "focus" : mode === "short_break" ? "short break" : "long break"}</Button> : <>
-              {timer.pausedRemainingMs === null ? <Button size="lg" variant="outline" onClick={pause}><Pause className="mr-2 size-4" /> Pause</Button> : <Button size="lg" onClick={resume}><Play className="mr-2 size-4" /> Resume</Button>}
-              <Button size="lg" variant="outline" onClick={() => void finish(remaining === 0)} disabled={saveSession.isPending}><Check className="mr-2 size-4" /> {remaining === 0 ? "Save completed session" : "Finish early"}</Button>
-              <Button size="lg" variant="ghost" disabled={saveSession.isPending} onClick={reset}><RotateCcw className="mr-2 size-4" /> Discard</Button>
+              {timer.pausedRemainingMs === null ? <Button size="lg" variant="outline" disabled={saving || remaining === 0} onClick={pause}><Pause className="mr-2 size-4" /> Pause</Button> : <Button size="lg" disabled={saving} onClick={resume}><Play className="mr-2 size-4" /> Resume</Button>}
+              <Button size="lg" variant="outline" onClick={() => void finish(remaining === 0)} disabled={saving}><Check className="mr-2 size-4" /> {remaining === 0 ? "Save completed session" : "Finish early"}</Button>
+              <Button size="lg" variant="ghost" disabled={saving} onClick={reset}><RotateCcw className="mr-2 size-4" /> Discard</Button>
               {!!timer.sites?.length && remaining > 0 && (
                 <Button size="lg" variant="ghost" onClick={() => openStudyWindow(timer)}><ExternalLink className="mr-2 size-4" /> Open study window</Button>
               )}
@@ -367,7 +417,7 @@ function FocusPage() {
       </section>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Focus today</p><p className="mt-2 text-3xl font-semibold tabular-nums">{Math.floor(todayMinutes / 60)}h {todayMinutes % 60}m</p><p className="mt-1 text-xs text-muted-foreground">{todaySessions.length} recorded sessions</p></section>
-        <section className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Recent sessions</p>{sessions.slice(0, 4).length ? <ul className="mt-3 space-y-2">{sessions.slice(0, 4).map((session) => <li key={session.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{tasks.find((task) => task.id === session.task_id)?.title ?? "Independent focus"}</span><span className="shrink-0 text-muted-foreground">{Math.round(session.duration_seconds / 60)} min</span></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">Your completed sessions will appear here.</p>}</section>
+        <section className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Recent sessions</p>{sessions.length ? <ul className="mt-3 space-y-2">{sessions.slice(0, 4).map((session) => <li key={session.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{taskIndex.get(session.task_id ?? "")?.title ?? "Independent focus"}</span><span className="shrink-0 text-muted-foreground">{Math.round(session.duration_seconds / 60)} min</span></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">Your completed sessions will appear here.</p>}</section>
       </div>
     </div>
   );

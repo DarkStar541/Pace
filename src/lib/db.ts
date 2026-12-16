@@ -21,9 +21,21 @@ const unwrap = <D,>(r: { data: D | null; error: { message: string } | null }) =>
   return r.data as D;
 };
 
-// Data changes only through our own mutations, which invalidate these keys —
-// so a 60s staleTime safely kills repeat fetches on every navigation.
-const STALE = 5 * 60_000; // Mutations invalidate immediately; keep read-only revisits instant for five minutes.
+const STALE = 5 * 60_000;
+
+// PostgREST limits a response to 1,000 rows. Each caller adds an id tie-breaker
+// so records with the same date or position have a stable order across pages.
+export async function readPages<T>(fetchPage: (from: number, to: number) => PromiseLike<{
+  data: T[] | null; error: { message: string } | null;
+}>) {
+  const rows: T[] = [];
+  const size = 1000;
+  for (;;) {
+    const page = unwrap(await fetchPage(rows.length, rows.length + size - 1));
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}
 
 export const profileQuery = queryOptions({
   queryKey: ["profile"],
@@ -38,36 +50,57 @@ export const profileQuery = queryOptions({
 export const coursesQuery = queryOptions({
   queryKey: ["courses"],
   staleTime: STALE,
-  queryFn: async () => unwrap(await supabase.from("courses").select("*").order("name")) as Course[],
+  queryFn: ({ signal }) => readPages((from, to) =>
+    supabase.from("courses").select("*").order("name").order("id")
+      .range(from, to).abortSignal(signal),
+  ),
 });
 export const projectsQuery = queryOptions({
   queryKey: ["projects"],
   staleTime: STALE,
-  queryFn: async () => unwrap(await supabase.from("projects").select("*").order("created_at", { ascending: false })) as Project[],
+  queryFn: ({ signal }) => readPages((from, to) =>
+    supabase.from("projects").select("*").order("created_at", { ascending: false }).order("id")
+      .range(from, to).abortSignal(signal),
+  ),
 });
 export const milestonesQuery = queryOptions({
   queryKey: ["milestones"],
   staleTime: STALE,
-  queryFn: async () => unwrap(await supabase.from("milestones").select("*").order("position")) as Milestone[],
+  queryFn: ({ signal }) => readPages((from, to) =>
+    supabase.from("milestones").select("*").order("position").order("id")
+      .range(from, to).abortSignal(signal),
+  ),
 });
 export const tasksQuery = queryOptions({
   queryKey: ["tasks"],
   staleTime: STALE,
-  queryFn: async () => unwrap(await supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false })) as Task[],
+  queryFn: ({ signal }) => readPages((from, to) =>
+    supabase.from("tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }).order("id")
+      .range(from, to).abortSignal(signal),
+  ),
 });
-export const subtasksQuery = queryOptions({
-  queryKey: ["subtasks"],
-  staleTime: STALE,
-  queryFn: async () => unwrap(await supabase.from("subtasks").select("*").order("position")) as Subtask[],
-});
+export function useSubtasks(taskId?: string) {
+  return useQuery({
+    queryKey: ["subtasks", taskId],
+    enabled: !!taskId,
+    queryFn: ({ signal }) => readPages((from, to) =>
+      supabase.from("subtasks").select("id,title,done,position")
+        .eq("task_id", taskId!).order("position").order("id").range(from, to).abortSignal(signal),
+    ),
+  });
+}
+
 export const focusSessionsQuery = queryOptions({
   queryKey: ["focus_sessions"],
   staleTime: STALE,
-  queryFn: async () => {
-    // Insights only exposes 7/30/90-day views and a 12-week heatmap.
-    // Keep a 120-day buffer for timezone boundaries without downloading an unbounded history.
-    const since = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString();
-    return unwrap(await supabase.from("focus_sessions").select("*").gte("started_at", since).order("started_at", { ascending: false })) as FocusSession[];
+  queryFn: ({ signal }) => {
+    // 90 days covers every Insights period and the 12-week heatmap.
+    const since = new Date(Date.now() - 91 * 86_400_000).toISOString();
+    return readPages((from, to) =>
+      supabase.from("focus_sessions").select("kind,started_at,duration_seconds,course_id,task_id")
+        .eq("kind", "focus").gte("started_at", since).order("started_at", { ascending: false })
+        .order("id").range(from, to).abortSignal(signal),
+    );
   },
 });
 
@@ -76,10 +109,9 @@ export const useCourses = () => useQuery(coursesQuery);
 export const useProjects = () => useQuery(projectsQuery);
 export const useMilestones = () => useQuery(milestonesQuery);
 export const useTasks = () => useQuery(tasksQuery);
-export const useSubtasks = () => useQuery(subtasksQuery);
 export const useFocusSessions = () => useQuery(focusSessionsQuery);
 
-/** Fetch only today's focus sessions for Dashboard and Focus; Insights uses the 120-day query. */
+/** Fetch only today's focus sessions for Dashboard and Focus; Insights uses the history query. */
 export function useTodayFocusSessions(timeZone: string | null | undefined, enabled = true) {
   const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const today = dateKeyInTimeZone(new Date(), zone);
@@ -90,14 +122,14 @@ export function useTodayFocusSessions(timeZone: string | null | undefined, enabl
     queryKey: ["focus_sessions", "today", zone, today],
     enabled,
     staleTime: STALE,
-    queryFn: async () => {
+    queryFn: ({ signal }) => {
       const start = dateTimeInTimeZoneToIso(today, "00:00", zone);
       const end = dateTimeInTimeZoneToIso(tomorrow, "00:00", zone);
-      return unwrap(
-        await supabase.from("focus_sessions").select("*")
+      return readPages((from, to) =>
+        supabase.from("focus_sessions").select("id,kind,started_at,duration_seconds,completed,task_id")
           .gte("started_at", start).lt("started_at", end)
-          .order("started_at", { ascending: false }),
-      ) as FocusSession[];
+          .order("started_at", { ascending: false }).order("id").range(from, to).abortSignal(signal),
+      );
     },
   });
 }
@@ -162,28 +194,65 @@ export function useSaveAccountSettings() {
   });
 }
 
+export type NotificationSettings = T["notification_settings"]["Row"];
+export type NotificationSettingsPatch = Partial<
+  Omit<T["notification_settings"]["Insert"], "user_id">
+>;
+
+export const notificationSettingsQuery = queryOptions({
+  queryKey: ["notification-settings"],
+  staleTime: STALE,
+  queryFn: async () => {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session?.user) return null;
+    return unwrap(
+      await supabase
+        .from("notification_settings")
+        .select("*")
+        .eq("user_id", s.session.user.id)
+        .maybeSingle(),
+    ) as NotificationSettings | null;
+  },
+});
+
+/** Reminder preferences live in their own table so the cron worker can read them. */
+export function useSaveNotificationSettings() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      patch,
+    }: {
+      userId: string;
+      patch: NotificationSettingsPatch;
+    }) => {
+      const { data, error } = await supabase
+        .from("notification_settings")
+        .upsert({ user_id: userId, ...patch }, { onConflict: "user_id" })
+        .select("*")
+        .single();
+      if (error) {
+        if (error.code === "42P01" || error.code === "PGRST205")
+          throw new Error(
+            "Reminder settings are not set up yet. Apply 0019_background_reminders.sql, then try again.",
+          );
+        throw new Error(error.message);
+      }
+      return data as NotificationSettings;
+    },
+    onSuccess: (saved) => {
+      cache.setQueryData(notificationSettingsQuery.queryKey, saved);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
 export async function submitFeedback(args: Database["public"]["Functions"]["pace_submit_feedback"]["Args"]) {
   const result = await supabase.rpc("pace_submit_feedback", args);
   if (result.error?.code === "PGRST202") throw new Error("Feedback is still being set up. Please try again later.");
   if (result.error || result.data !== args.p_submission_id) {
     throw new Error("Pace couldn’t confirm that your feedback was saved. Please try again.");
   }
-}
-
-export const cloudQuickAddQuery = queryOptions({
-  queryKey: ["cloud-quick-add"],
-  staleTime: STALE,
-  retry: false,
-  queryFn: async () => {
-    const { data } = await supabase.functions.invoke<{ available: boolean }>("cloud-quick-add", { body: { action: "status" } });
-    return data?.available === true;
-  },
-});
-
-export async function cloudTaskDrafts(text: string, today: string) {
-  const { data, error } = await supabase.functions.invoke<{ drafts: unknown[] }>("cloud-quick-add", { body: { text, today } });
-  if (error || !Array.isArray(data?.drafts)) throw new Error("Cloud AI is unavailable.");
-  return data.drafts;
 }
 
 export const savedCapturesQuery = queryOptions({
@@ -258,7 +327,18 @@ export function useRemove(table: TableName) {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous);
       toast.error(e.message);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: async () => {
+      // Foreign keys set null or cascade when a parent is removed.
+      const related: Partial<Record<TableName, TableName[]>> = {
+        courses: ["projects", "tasks", "focus_sessions"],
+        projects: ["milestones", "tasks"],
+        milestones: ["tasks"],
+        tasks: ["subtasks", "focus_sessions"],
+      };
+      await Promise.all([table, ...(related[table] ?? [])].map((name) =>
+        qc.invalidateQueries({ queryKey: keyOf(name) }),
+      ));
+    },
   });
 }
 
@@ -273,38 +353,39 @@ export function nextInstancePatch(t: Task, now = new Date(), timeZone?: string |
   return nextInstanceDates(t, now, timeZone);
 }
 
-/** Toggle completion; completing a recurring task spawns the next occurrence (deduplicated). Optimistic: the checkbox flips instantly and rolls back on failure. */
+export async function toggleTask(t: Task, timeZone?: string | null) {
+  const done = t.status !== "done";
+  const patch = done && t.recurrence !== "none" ? nextInstancePatch(t, new Date(), timeZone) : null;
+  const atomic = await supabase.rpc("pace_set_task_completion", {
+    p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: (patch?.due_at ?? null) as string, p_next_planned: (patch?.planned_date ?? null) as string,
+  });
+  // Older Lovable deployments can still complete tasks until the migration is applied.
+  if (atomic.error?.code !== "PGRST202") {
+    unwrap(atomic);
+    return;
+  }
+  unwrap(await supabase.from("tasks").update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null }).eq("id", t.id));
+  if (done && t.recurrence !== "none") {
+    if (!patch) return; // series ended
+    const sid = seriesIdOf(t);
+    // Prevent duplicates: if an open instance of this series already exists, don't spawn another.
+    const existing = unwrap(
+      await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid).neq("status", "done").neq("id", t.id).limit(1),
+    );
+    if (existing.length) return;
+    const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, canvas_ref: _canvas, ...rest } = t;
+    unwrap(await supabase.from("tasks").insert({ ...rest, status: "todo", ...patch, recurrence_parent_id: sid }));
+  }
+}
+
+/** The board, editor, Quick Add and list all advance recurring work the same way. */
 export function useToggleTask() {
   const qc = useQueryClient();
-  const { data: profile } = useProfile();
   return useMutation({
-    mutationFn: async (t: Task) => {
-      const done = t.status !== "done";
-      const patch = done && t.recurrence !== "none" ? nextInstancePatch(t, new Date(), profile?.timezone) : null;
-      const atomic = await supabase.rpc("pace_set_task_completion", {
-        p_task: t.id, p_done: done, p_has_next: patch !== null, p_next_due: (patch?.due_at ?? null) as string, p_next_planned: (patch?.planned_date ?? null) as string,
-      });
-      // Older Lovable deployments can still complete tasks until the migration is applied.
-      if (atomic.error?.code !== "PGRST202") {
-        unwrap(atomic);
-        return;
-      }
-      unwrap(await supabase.from("tasks").update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null }).eq("id", t.id));
-      if (done && t.recurrence !== "none") {
-        if (!patch) return; // series ended
-        const sid = seriesIdOf(t);
-        // Prevent duplicates: if an open instance of this series already exists, don't spawn another.
-        const existing = unwrap(
-          await supabase.from("tasks").select("id").eq("recurrence_parent_id", sid).neq("status", "done").neq("id", t.id).limit(1),
-        );
-        if (existing.length) return;
-        const { id: _i, created_at: _c, updated_at: _u, completed_at: _d, canvas_ref: _canvas, ...rest } = t;
-        unwrap(await supabase.from("tasks").insert({ ...rest, status: "todo", ...patch, recurrence_parent_id: sid }));
-      }
-    },
+    mutationFn: (t: Task) => toggleTask(t, qc.getQueryData(profileQuery.queryKey)?.timezone),
     onMutate: async (t) => {
       await qc.cancelQueries({ queryKey: ["tasks"] });
-      const previous = qc.getQueryData<Task[]>(["tasks"]);
+      const previous = qc.getQueryData<Task[]>(["tasks"])?.find((row) => row.id === t.id);
       const done = t.status !== "done";
       qc.setQueryData<Task[]>(["tasks"], (old) =>
         old?.map((r) => (r.id === t.id ? { ...r, status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null } : r)),
@@ -312,7 +393,10 @@ export function useToggleTask() {
       return { previous };
     },
     onError: (e: Error, _t, ctx) => {
-      if (ctx?.previous) qc.setQueryData(["tasks"], ctx.previous);
+      const previous = ctx?.previous;
+      if (previous) qc.setQueryData<Task[]>(["tasks"], (rows) =>
+        rows?.map((row) => row.id === previous.id ? previous : row),
+      );
       toast.error(e.message);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),

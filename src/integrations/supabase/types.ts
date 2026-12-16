@@ -370,6 +370,65 @@ export type Database = {
           },
         ]
       }
+      notification_log: {
+        Row: {
+          channel: string
+          dedupe_key: string
+          kind: string
+          sent_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          dedupe_key: string
+          kind: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          dedupe_key?: string
+          kind?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notification_settings: {
+        Row: {
+          digest_enabled: boolean
+          digest_hour: number
+          due_enabled: boolean
+          email_fallback: boolean
+          planned_enabled: boolean
+          planned_hour: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          digest_enabled?: boolean
+          digest_hour?: number
+          due_enabled?: boolean
+          email_fallback?: boolean
+          planned_enabled?: boolean
+          planned_hour?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          digest_enabled?: boolean
+          digest_hour?: number
+          due_enabled?: boolean
+          email_fallback?: boolean
+          planned_enabled?: boolean
+          planned_hour?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           appearance: Json | null
@@ -751,14 +810,9 @@ export type Database = {
           user_id: string
         }[]
       }
-      pace_claim_deadline_push: {
-        Args: { p_now: string }
-        Returns: {
-          auth_key: string
-          endpoint: string
-          p256dh: string
-          user_id: string
-        }[]
+      pace_claim_reminder: {
+        Args: { p_user: string; p_key: string; p_channel: string; p_kind: string }
+        Returns: boolean
       }
       pace_consume_canvas_job: { Args: { p_ticket: string }; Returns: boolean }
       pace_consume_canvas_quota: {

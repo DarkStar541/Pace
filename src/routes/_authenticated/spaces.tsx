@@ -8,6 +8,7 @@ import {
   missingStudySchema,
   resultData,
   spacesQuery,
+  sharedQueryOptions,
   studyItemsQuery,
   useStudyMutation,
 } from "@/lib/study-tools";
@@ -162,6 +163,7 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
   const membersKey = ["study_members", space.id, owner] as const;
   const members = useQuery({
     queryKey: membersKey,
+    ...sharedQueryOptions,
     queryFn: async () => {
       if (owner) {
         const names = await supabase.rpc("pace_study_member_names", { p_space: space.id });
@@ -321,6 +323,12 @@ function SpacePanel({ space, userId }: { space: Space; userId: string }) {
           </Button>
         )}
       </div>
+      {members.error && (
+        <p role="alert" className="text-sm">
+          Couldn’t refresh members.{" "}
+          <Button size="sm" variant="outline" onClick={() => void members.refetch()}>Retry</Button>
+        </p>
+      )}
       {owner && (members.data ?? []).some((member) => member.user_id !== userId) && (
         <details className="rounded-lg border border-border p-3 text-sm">
           <summary className="cursor-pointer font-medium">Manage members</summary>

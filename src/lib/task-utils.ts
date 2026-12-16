@@ -22,13 +22,37 @@ export function parsePlanned(d: string | null): Date | null {
 }
 
 export const toDateKey = (d: Date) => format(d, "yyyy-MM-dd");
+// Each formatter keeps only the most recently used zone. Constructing Intl
+// objects per task dominates calendar and dashboard work on large accounts.
+function zonedFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
+  let cached: { zone: string; formatter: Intl.DateTimeFormat } | undefined;
+  return (zone: string) => {
+    if (cached?.zone !== zone) {
+      cached = { zone, formatter: new Intl.DateTimeFormat(locale, { ...options, timeZone: zone }) };
+    }
+    return cached.formatter;
+  };
+}
+const calendarFields = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
+const dayFormatter = zonedFormat("en-CA", calendarFields);
+const inputFormatter = zonedFormat("en-CA", {
+  ...calendarFields, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const hourFormatter = zonedFormat("en-US", { hour: "numeric", hourCycle: "h23" });
+const clockFormatter = zonedFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+export function clockLabel(date: Date, timeZone?: string | null) {
+  if (timeZone) {
+    try { return clockFormatter(timeZone).format(date); } catch { /* Invalid saved zone. */ }
+  }
+  return format(date, "p");
+}
+
 /** Read the local hour in the student's saved time zone. */
 export function hourInTimeZone(date: Date, timeZone?: string | null): number {
   if (!timeZone) return date.getHours();
   try {
-    return Number(new Intl.DateTimeFormat("en-US", {
-      timeZone, hour: "numeric", hourCycle: "h23",
-    }).format(date));
+    return Number(hourFormatter(timeZone).format(date));
   } catch {
     return date.getHours();
   }
@@ -39,10 +63,7 @@ export function dateTimeInputInTimeZone(iso: string, timeZone?: string | null) {
   const date = new Date(iso);
   if (!timeZone) return { date: format(date, "yyyy-MM-dd"), time: format(date, "HH:mm") };
   try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(date);
+    const parts = inputFormatter(timeZone).formatToParts(date);
     const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
     return { date: `${part("year")}-${part("month")}-${part("day")}`, time: `${part("hour")}:${part("minute")}` };
   } catch {
@@ -58,10 +79,7 @@ export function dateTimeInTimeZoneToIso(dateKey: string, time: string, timeZone?
   const target = Date.UTC(year, month - 1, day, hour, minute);
   let candidate = target;
   try {
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    });
+    const formatter = inputFormatter(timeZone);
     for (let attempt = 0; attempt < 5; attempt++) {
       const parts = formatter.formatToParts(new Date(candidate));
       const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
@@ -81,9 +99,7 @@ export function dateTimeInTimeZoneToIso(dateKey: string, time: string, timeZone?
 export function dateKeyInTimeZone(date: Date, timeZone?: string | null): string {
   if (!timeZone) return toDateKey(date);
   try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(date);
+    const parts = dayFormatter(timeZone).formatToParts(date);
     const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
     return `${part("year")}-${part("month")}-${part("day")}`;
   } catch {
@@ -103,28 +119,13 @@ export function calendarDays<T extends TaskLike>(tasks: T[], timeZone?: string |
     }
     return entry;
   };
-  // A recurring series shares one deadline: show it once per series, preferring the open instance.
-  const seen = new Map<string, T>();
   for (const task of tasks) {
     if (task.planned_date) day(task.planned_date).work.push(task);
-    if (task.due_at) {
-      const dayKey = dateKeyInTimeZone(new Date(task.due_at), timeZone);
-      const entry = day(dayKey);
-      const sid = task.recurrence_parent_id ?? task.id;
-      const seriesKey = sid ? `${sid}|${task.due_at}` : null;
-      const prior = seriesKey ? seen.get(seriesKey) : undefined;
-      if (prior) {
-        if (isDone(prior) && !isDone(task)) {
-          entry.deadlines[entry.deadlines.indexOf(prior)] = task;
-          entry.dueCount++;
-          seen.set(seriesKey!, task);
-        }
-        continue;
-      }
-      if (seriesKey) seen.set(seriesKey, task);
-      entry.deadlines.push(task);
-      if (!isDone(task)) entry.dueCount++;
-    }
+  }
+  for (const task of uniqueDeadlineTasks(tasks)) {
+    const entry = day(dateKeyInTimeZone(new Date(task.due_at!), timeZone));
+    entry.deadlines.push(task);
+    if (!isDone(task)) entry.dueCount++;
   }
   return days;
 }
@@ -147,42 +148,46 @@ export function isOverdue(t: TaskLike, now = new Date()) {
   return !isDone(t) && !!t.due_at && isBefore(new Date(t.due_at), now);
 }
 
-/** A task belongs to today if planned for today, or due today without a different plan. */
-export function isForToday(t: TaskLike, now = new Date(), timeZone?: string | null) {
-  if (isDone(t)) return false;
-  const key = dateKeyInTimeZone(now, timeZone);
-  if (t.planned_date) return t.planned_date <= key && !isOverdue(t, now);
-  return !!t.due_at && dateKeyInTimeZone(new Date(t.due_at), timeZone) === key && !isOverdue(t, now);
+function scheduledByToday(task: TaskLike, key: string, timeZone?: string | null) {
+  return task.planned_date
+    ? task.planned_date <= key
+    : !!task.due_at && dateKeyInTimeZone(new Date(task.due_at), timeZone) === key;
 }
 
-/** Shared progress model for dashboard gauges: completed work counts only when it was scheduled for today and completed today. */
+/** Carry open planned work forward until its deadline passes. */
+export function isForToday(t: TaskLike, now = new Date(), timeZone?: string | null) {
+  return !isDone(t) && !isOverdue(t, now) && scheduledByToday(t, dateKeyInTimeZone(now, timeZone), timeZone);
+}
+
 export function todayProgress(tasks: TaskLike[], now = new Date(), timeZone?: string | null) {
-  const todayKey = dateKeyInTimeZone(now, timeZone);
-  // Work scheduled for an earlier day rolls forward until its deadline passes.
-  // Completed work should follow the same rule, otherwise the dashboard gauge
-  // loses a task as soon as it is completed after its original planned date.
-  const completed = tasks.filter((task) => {
-    const scheduledToday = task.planned_date
-      ? task.planned_date <= todayKey
-      : !!task.due_at && dateKeyInTimeZone(new Date(task.due_at), timeZone) === todayKey;
-    return scheduledToday && !isOverdue(task, now) && isDone(task)
-      && !!task.completed_at
-      && dateKeyInTimeZone(new Date(task.completed_at), timeZone) === todayKey;
-  }).length;
-  const remaining = tasks.filter((task) => isForToday(task, now, timeZone)).length;
+  const key = dateKeyInTimeZone(now, timeZone);
+  let completed = 0;
+  let remaining = 0;
+  for (const task of tasks) {
+    if (!scheduledByToday(task, key, timeZone)) continue;
+    if (isDone(task)) {
+      if (task.completed_at && dateKeyInTimeZone(new Date(task.completed_at), timeZone) === key) completed++;
+    } else if (!isOverdue(task, now)) remaining++;
+  }
   const total = completed + remaining;
   return { completed, remaining, total, completionRatio: total ? completed / total : 0, remainingRatio: total ? remaining / total : 0 };
 }
 
+/** Compute the end of the calendar window once for a whole task list. */
+export function upcomingWindow(days: number, now: Date, timeZone?: string | null) {
+  const today = parsePlanned(dateKeyInTimeZone(now, timeZone))!;
+  const endDay = toDateKey(addDays(today, days + 1));
+  const end = Date.parse(dateTimeInTimeZoneToIso(endDay, "00:00", timeZone));
+  const start = now.getTime();
+  return (task: TaskLike) => {
+    if (isDone(task) || !task.due_at) return false;
+    const due = Date.parse(task.due_at);
+    return due >= start && due < end;
+  };
+}
+
 export function isUpcoming(t: TaskLike, days = 7, now = new Date(), timeZone?: string | null) {
-  if (isDone(t) || !t.due_at) return false;
-  const due = new Date(t.due_at);
-  const todayKey = dateKeyInTimeZone(now, timeZone);
-  const [year, month, day] = todayKey.split("-").map(Number) as [number, number, number];
-  const calendarToday = new Date(year, month - 1, day);
-  const endDate = toDateKey(addDays(calendarToday, days + 1));
-  const endBoundary = dateTimeInTimeZoneToIso(endDate, "00:00", timeZone);
-  return !isBefore(due, now) && isBefore(due, new Date(endBoundary));
+  return upcomingWindow(days, now, timeZone)(t);
 }
 
 /** The day a task is scheduled on a calendar/workload: planned date wins, otherwise due date. */
@@ -201,8 +206,8 @@ export function weeklyWorkload(tasks: TaskLike[], now = new Date(), weekStartsOn
   const index = new Map(days.map((day) => [day.key, day]));
   for (const task of tasks) {
     if (isDone(task)) continue;
-    const scheduled = workDay(task, timeZone);
-    const entry = scheduled ? index.get(toDateKey(scheduled)) : undefined;
+    const key = task.planned_date ?? (task.due_at && dateKeyInTimeZone(new Date(task.due_at), timeZone));
+    const entry = key ? index.get(key) : undefined;
     if (entry) entry.minutes += task.estimated_minutes ?? fallbackMinutes;
   }
   return days;

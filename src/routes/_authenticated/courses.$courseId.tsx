@@ -4,7 +4,7 @@ import { ArrowLeft, Archive, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { colorVar, useCourses, useProfile, useRemove, useSave, useTasks, type Task } from "@/lib/db";
+import { colorVar, coursesQuery as courseList, useCourses, useProfile, useRemove, useSave, useTasks, type Task } from "@/lib/db";
 import { CourseDialog, DAY_NAMES, type Slot } from "@/components/course-dialog";
 import { CourseIcon } from "@/components/course-icon";
 import { LazyTaskDialog } from "@/components/lazy-task-dialog";
@@ -40,13 +40,21 @@ function CoursePage() {
   const [notes, setNotes] = useState("");
 
   useEffect(() => { setNotes(course?.notes ?? ""); }, [course?.id, course?.notes]);
-  // Track "recently accessed" for the dashboard widget.
+  const accessedId = course?.id;
   useEffect(() => {
-    if (!course) return;
-    // Fire-and-forget; no invalidation — the dashboard re-sorts on its next fresh fetch.
-    void supabase.from("courses").update({ last_accessed_at: new Date().toISOString() }).eq("id", course.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course?.id]);
+    if (!accessedId) return;
+    const timestamp = new Date().toISOString();
+    // Supabase builders execute only when awaited. Update just this cache entry.
+    void supabase.from("courses").update({ last_accessed_at: timestamp }).eq("id", accessedId)
+      .then(({ error }) => {
+        if (error) return;
+        qc.setQueryData(courseList.queryKey, (rows) => rows?.map((row) =>
+          row.id === accessedId && (!row.last_accessed_at || Date.parse(row.last_accessed_at) < Date.parse(timestamp))
+            ? { ...row, last_accessed_at: timestamp }
+            : row,
+        ));
+      });
+  }, [accessedId, qc]);
 
   const mine = useMemo(() => tasks.filter((t) => t.course_id === courseId), [tasks, courseId]);
   const exams = mine.filter((t) => ["exam", "quiz"].includes(t.task_type) && t.status !== "done");
@@ -126,7 +134,7 @@ function CoursePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { await remove.mutateAsync(course.id); qc.invalidateQueries({ queryKey: ["tasks"] }); navigate({ to: "/courses" }); }}>Delete</AlertDialogAction>
+            <AlertDialogAction onClick={async () => { remove.mutate(course.id, { onSuccess: () => void navigate({ to: "/courses" }) }); }}>Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -5,12 +5,12 @@ import { HelpHint } from "@/components/help-hint";
 import { useCaptureReview } from "@/hooks/use-capture-review";
 import { SavedCaptures } from "@/components/saved-captures";
 import { QuickTaskActions } from "@/components/quick-task-actions";
-import type { OnDeviceAvailability } from "@/lib/on-device-capture";
+import type { OnDeviceAvailability } from "@/lib/language-model";
 import { readTaskCommand, type TaskCommand } from "@/lib/task-utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-type OnDeviceCapture = typeof import("@/lib/on-device-capture");
+type OnDeviceCapture = typeof import("@/lib/language-model");
 
 export function AiQuickAdd() {
   const review = useCaptureReview();
@@ -39,7 +39,7 @@ export function AiQuickAdd() {
   useEffect(() => {
     if (!("LanguageModel" in globalThis)) return;
     let active = true;
-    void import("@/lib/on-device-capture")
+    void import("@/lib/language-model")
       .then((api) => {
         onDevice.current = api;
         return api.onDeviceCaptureAvailability();

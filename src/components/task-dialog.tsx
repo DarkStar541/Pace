@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Plus, SkipForward, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { seriesIdOf, useCourses, useMilestones, useProfile, useProjects, useRemove, useSkipOccurrence, useSubtasks, type Task } from "@/lib/db";
+import { subtaskChanges, type Step } from "@/lib/subtasks";
+import { seriesIdOf, toggleTask, useCourses, useMilestones, useProfile, useProjects, useRemove, useSkipOccurrence, useSubtasks, type Task } from "@/lib/db";
 import { dateKeyInTimeZone, dateTimeInputInTimeZone, dateTimeInTimeZoneToIso, PRIORITIES, STATUSES, STATUS_LABEL, TASK_TYPES } from "@/lib/task-utils";
 import { RECURRENCE_OPTIONS, WEEKDAY_LABELS, describeRecurrence } from "@/lib/recurrence";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,7 +35,9 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
   const { data: courses = [] } = useCourses();
   const { data: projects = [] } = useProjects();
   const { data: milestones = [] } = useMilestones();
-  const { data: allSubs = [] } = useSubtasks();
+  const steps = useSubtasks(task?.id);
+  const waitingForSteps = !!task && !steps.data;
+  const newTaskId = useRef<string | null>(null);
   const { data: profile } = useProfile();
   const remove = useRemove("tasks");
   const skip = useSkipOccurrence();
@@ -51,7 +54,22 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
     };
   };
   const [f, setF] = useState(blank);
-  const [subs, setSubs] = useState<{ id?: string; title: string; done: boolean }[]>([]);
+  // Start from the fetched rows until the first edit, then freeze that snapshot.
+  // A late fetch must never be interpreted as a request to delete unseen steps.
+  const [edits, setEdits] = useState<{ original: Step[]; draft: Step[] } | null>(null);
+  const subs = edits?.draft ?? steps.data ?? [];
+  function setSubs(update: (items: Step[]) => Step[]) {
+    setEdits((prev) => ({
+      original: prev?.original ?? steps.data ?? [],
+      draft: update(prev?.draft ?? steps.data ?? []),
+    }));
+  }
+  function addStep() {
+    if (!newSub.trim()) return;
+    const step = { id: crypto.randomUUID(), title: newSub.trim(), done: false };
+    setSubs((items) => [...items, step]);
+    setNewSub("");
+  }
   const [newSub, setNewSub] = useState("");
   const [saving, setSaving] = useState(false);
   const [applySeries, setApplySeries] = useState(false);
@@ -69,11 +87,11 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
         recurrence_interval: String(task.recurrence_interval ?? 1), recurrence_days: task.recurrence_days ?? [],
         recurrence_end: task.recurrence_end ?? "", separate_end: !!(task.recurrence_end && task.due_at),
       });
-      setSubs(allSubs.filter((s) => s.task_id === task.id).map((s) => ({ id: s.id, title: s.title, done: s.done })));
     } else {
       setF(blank());
-      setSubs([]);
     }
+    setEdits(null);
+    newTaskId.current = null;
     setNewSub("");
     setApplySeries(false);
     return undefined;
@@ -88,6 +106,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (saving || waitingForSteps) return;
     if (!f.title.trim()) return void toast.error("Give the task a title");
     if (isRecurring && showRepeatUntil && !f.recurrence_end) return void toast.error(f.due_date ? "Pick a repeat end date, or turn off the separate end date" : "Repeating tasks without a deadline need a Repeat until date");
     if (isRecurring && f.recurrence_end && f.planned_date && f.recurrence_end < f.planned_date) return void toast.error("Repeat until can't be before the work date");
@@ -108,9 +127,15 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
         recurrence_end: showRepeatUntil && f.recurrence_end ? f.recurrence_end : null,
         completed_at: f.status === "done" ? task?.completed_at ?? new Date().toISOString() : null,
       };
+      // Complete through the series RPC after the edited schedule is saved.
+      const advance = isRecurring && row.status === "done" && task?.status !== "done";
+      if (advance) {
+        row.status = task?.status ?? "todo";
+        row.completed_at = null;
+      }
       const res = task
         ? await supabase.from("tasks").update(row).eq("id", task.id).select().single()
-        : await supabase.from("tasks").insert(row).select().single();
+        : await supabase.from("tasks").upsert({ ...row, id: newTaskId.current ??= crypto.randomUUID() }).select().single();
       if (res.error) throw res.error;
       const savedTask = res.data as Task;
       const taskId = savedTask.id;
@@ -119,7 +144,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
       // reflect changed work dates as soon as Save succeeds.
       qc.setQueryData<Task[]>(["tasks"], (current) => {
         if (!current) return current;
-        return task
+        return task || current.some((item) => item.id === taskId)
           ? current.map((item) => item.id === taskId ? savedTask : item)
           : [savedTask, ...current];
       });
@@ -157,23 +182,24 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
         if (seriesResult.error) throw seriesResult.error;
       }
 
-      // Sync subtasks
-      const existing = allSubs.filter((s) => s.task_id === taskId);
-      const keepIds = new Set(subs.filter((s) => s.id).map((s) => s.id));
-      const toDelete = existing.filter((s) => !keepIds.has(s.id)).map((s) => s.id);
-      if (toDelete.length) {
-        const deleteResult = await supabase.from("subtasks").delete().in("id", toDelete);
-        if (deleteResult.error) throw deleteResult.error;
+      if (edits) {
+        const { changed, removed } = subtaskChanges(edits.original, edits.draft);
+        // Stable ids make a retry after a partial save safe.
+        if (changed.length) {
+          const result = await supabase.from("subtasks").upsert(
+            changed.map((step) => ({ ...step, task_id: taskId })),
+          );
+          if (result.error) throw result.error;
+        }
+        if (removed.length) {
+          const result = await supabase.from("subtasks").delete().eq("task_id", taskId).in("id", removed);
+          if (result.error) throw result.error;
+        }
       }
-      for (const [i, s] of subs.entries()) {
-        const subtaskResult = s.id
-          ? await supabase.from("subtasks").update({ title: s.title, done: s.done, position: i }).eq("id", s.id)
-          : await supabase.from("subtasks").insert({ task_id: taskId, title: s.title, done: s.done, position: i });
-        if (subtaskResult.error) throw subtaskResult.error;
-      }
+      if (advance) await toggleTask(savedTask, profile?.timezone);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["tasks"] }),
-        qc.invalidateQueries({ queryKey: ["subtasks"] }),
+        edits && qc.invalidateQueries({ queryKey: ["subtasks", task?.id ?? newTaskId.current] }),
       ]);
       toast.success(task ? "Task updated" : "Task added");
       onOpenChange(false);
@@ -182,7 +208,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
       // Reconcile the cache so the editor and dashboard reflect persisted data.
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["tasks"] }),
-        qc.invalidateQueries({ queryKey: ["subtasks"] }),
+        edits && qc.invalidateQueries({ queryKey: ["subtasks", task?.id ?? newTaskId.current] }),
       ]);
       toast.error((err as Error).message);
     } finally {
@@ -197,7 +223,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
           <DialogTitle>{task ? "Edit task" : "New task"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
-          <Input autoFocus placeholder="e.g. Chapter 7 reading questions" value={f.title} onChange={(e) => patch("title", e.target.value)} className="h-11 text-base" />
+          <Input aria-label="Task title" autoFocus placeholder="e.g. Chapter 7 reading questions" value={f.title} onChange={(e) => patch("title", e.target.value)} className="h-11 text-base" />
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="Course">
@@ -230,7 +256,7 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
               <Label className="text-xs font-semibold text-destructive">Deadline (due)</Label>
               <div className="mt-1 flex gap-2">
                 <DatePicker value={f.due_date} onChange={(v) => patch("due_date", v)} placeholder="No deadline" />
-                <Input type="time" value={f.due_time} onChange={(e) => patch("due_time", e.target.value)} className="w-28" disabled={!f.due_date} />
+                <Input aria-label="Deadline time" type="time" value={f.due_time} onChange={(e) => patch("due_time", e.target.value)} className="w-28" disabled={!f.due_date} />
               </div>
             </div>
             <div>
@@ -354,34 +380,37 @@ export function TaskDialog({ open, onOpenChange, task, defaults }: TaskDialogPro
 
           <div>
             <Label className="text-xs text-muted-foreground">Subtasks</Label>
-            <div className="mt-1 space-y-1.5">
+            {waitingForSteps ? (
+              steps.error ? <div role="alert" className="text-sm">Couldn’t load subtasks. <Button type="button" variant="outline" size="sm" onClick={() => void steps.refetch()}>Try again</Button></div>
+                : <p role="status" className="text-sm text-muted-foreground">Loading subtasks…</p>
+            ) : <fieldset disabled={saving} className="mt-1 space-y-1.5">
               {subs.map((s, i) => (
-                <div key={s.id ?? i} className="flex items-center gap-2">
-                  <Checkbox checked={s.done} onCheckedChange={(v) => setSubs((p) => p.map((x, j) => (j === i ? { ...x, done: !!v } : x)))} />
-                  <Input className="h-8" value={s.title} onChange={(e) => setSubs((p) => p.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                  <Button type="button" size="icon" variant="ghost" className="size-8" onClick={() => setSubs((p) => p.filter((_, j) => j !== i))}><X className="size-4" /></Button>
+                <div key={s.id} className="flex items-center gap-2">
+                  <Checkbox aria-label={`Complete step ${i + 1}`} checked={s.done} onCheckedChange={(v) => setSubs((p) => p.map((x, j) => (j === i ? { ...x, done: !!v } : x)))} />
+                  <Input aria-label={`Step ${i + 1}`} className="h-8" value={s.title} onChange={(e) => setSubs((p) => p.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                  <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={`Remove step ${i + 1}`} onClick={() => setSubs((p) => p.filter((_, j) => j !== i))}><X className="size-4" /></Button>
                 </div>
               ))}
               <div className="flex gap-2">
-                <Input className="h-8" placeholder="Add a step…" value={newSub} onChange={(e) => setNewSub(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newSub.trim()) { setSubs((p) => [...p, { title: newSub.trim(), done: false }]); setNewSub(""); } } }} />
-                <Button type="button" size="icon" variant="outline" className="size-8" onClick={() => { if (newSub.trim()) { setSubs((p) => [...p, { title: newSub.trim(), done: false }]); setNewSub(""); } }}><Plus className="size-4" /></Button>
+                <Input className="h-8" aria-label="New subtask" placeholder="Add a step…" value={newSub} onChange={(e) => setNewSub(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addStep(); } }} />
+                <Button type="button" size="icon" variant="outline" className="size-8" aria-label="Add step" onClick={addStep}><Plus className="size-4" /></Button>
               </div>
-            </div>
+            </fieldset>}
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-2">
             {task ? (
               <div className="flex flex-wrap gap-1">
                 {task.status !== "done" && <Button type="button" variant="outline" size="sm" onClick={() => { if (profile?.id) localStorage.setItem(`pace-focus-next-task:${profile.id}`, task.id); onOpenChange(false); void navigate({ to: "/focus" }); }}>Focus on this task</Button>}
-                <Button type="button" variant="ghost" className="text-destructive" onClick={async () => { await remove.mutateAsync(task.id); onOpenChange(false); }}>
+                <Button type="button" variant="ghost" className="text-destructive" disabled={saving || remove.isPending} onClick={() => remove.mutate(task.id, { onSuccess: () => onOpenChange(false) })}>
                   <Trash2 className="size-4" /> Delete
                 </Button>
               </div>
             ) : <span />}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving ? "Saving…" : task ? "Save" : "Add task"}</Button>
+              <Button type="submit" disabled={saving || remove.isPending || waitingForSteps}>{saving ? "Saving…" : task ? "Save" : "Add task"}</Button>
             </div>
           </div>
         </form>
